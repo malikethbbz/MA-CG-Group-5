@@ -1,0 +1,14 @@
+[
+  {"x": 1, "y": 8, "direction": "Down"},
+  {"x": 1, "y": 7, "direction": "Down"},
+  {"x": 2, "y": 8, "direction": "Up"},
+  {"x": 2, "y": 7, "direction": "Up"},
+  {"x": 7, "y": 8, "direction": "Down"},
+  {"x": 7, "y": 7, "direction": "Down"},
+  {"x": 8, "y": 8, "direction": "Up"},
+  {"x": 8, "y": 7, "direction": "Up"},
+  {"x": 13, "y": 8, "direction": "Down"},
+  {"x": 13, "y": 7, "direction": "Down"},
+  {"x": 14, "y": 8, "direction": "Up"},
+  {"x": 14, "y": 7, "direction": "Up"}
+]

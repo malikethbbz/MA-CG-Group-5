@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090b14" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <title>Cyberpunk City | Vista Mesa + WebGL</title>
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="eyebrow">TC2008B · SIMULACIÓN MULTIAGENTE</p>
+        <h1>Cyberpunk City</h1>
+      </div>
+      <div class="status">
+        <span class="live-dot"></span>
+        <span id="status">Conectando con Mesa…</span>
+      </div>
+    </header>
+    <main>
+      <section class="scene-panel">
+        <canvas id="city-canvas" aria-label="Vista 3D del mapa cyberpunk"></canvas>
+        <div class="scene-help">Arrastra para girar · rueda para zoom</div>
+      </section>
+      <aside>
+        <h2>Simulación</h2>
+        <label for="car-count">Cantidad de carros</label>
+        <input id="car-count" type="number" min="0" max="50" value="8" />
+        <div class="buttons">
+          <button id="play-button" class="primary">Iniciar</button>
+          <button id="step-button">Un paso</button>
+          <button id="reset-button">Reiniciar</button>
+        </div>
+        <div class="stats">
+          <div><span>Paso Mesa</span><strong id="step-count">0</strong></div>
+          <div><span>Carros activos</span><strong id="active-cars">0</strong></div>
+          <div><span>Carros creados</span><strong id="created-cars">0 / 8</strong></div>
+        </div>
+        <h2 class="legend-title">Leyenda</h2>
+        <ul class="legend">
+          <li><i class="swatch road"></i>Calles</li>
+          <li><i class="swatch building"></i>Edificios</li>
+          <li><i class="swatch car"></i>Carros</li>
+          <li><i class="swatch red"></i>Semáforo rojo</li>
+          <li><i class="swatch green"></i>Semáforo verde</li>
+          <li><i class="swatch destination"></i>Destino</li>
+        </ul>
+        <p class="note">Vista preliminar WebGL conectada al modelo Mesa. Los carros siguen rutas hacia sus destinos.</p>
+        <p id="error-message" class="error" role="alert"></p>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
