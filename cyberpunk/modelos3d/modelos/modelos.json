@@ -1,0 +1,170 @@
+{
+    "car_voltaro": {
+        "nombre": "Voltaro",
+        "kind": "car",
+        "rol": "coche civil (repintable)",
+        "archivos": {
+            "base": "car_voltaro.obj",
+            "body": "car_voltaro_body.obj",
+            "glow": "car_voltaro_glow.obj"
+        },
+        "ruedas": {
+            "radio": 0.0595,
+            "ancho": 0.035,
+            "posiciones": [
+                [
+                    0.133,
+                    0.0595,
+                    0.189
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    0.189
+                ],
+                [
+                    0.133,
+                    0.0595,
+                    -0.189
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    -0.189
+                ]
+            ]
+        }
+    },
+    "car_metro_cab": {
+        "nombre": "Metro Cab",
+        "kind": "car",
+        "rol": "taxi civil",
+        "archivos": {
+            "base": "car_metro_cab.obj",
+            "glow": "car_metro_cab_glow.obj"
+        },
+        "ruedas": {
+            "radio": 0.0595,
+            "ancho": 0.035,
+            "posiciones": [
+                [
+                    0.133,
+                    0.0595,
+                    0.196
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    0.196
+                ],
+                [
+                    0.133,
+                    0.0595,
+                    -0.196
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    -0.196
+                ]
+            ]
+        }
+    },
+    "car_rapier": {
+        "nombre": "Rapier",
+        "kind": "rogue",
+        "rol": "coche que huye de la policia",
+        "archivos": {
+            "base": "car_rapier.obj",
+            "glow": "car_rapier_glow.obj"
+        },
+        "ruedas": {
+            "radio": 0.0595,
+            "ancho": 0.035,
+            "posiciones": [
+                [
+                    0.133,
+                    0.0595,
+                    0.196
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    0.196
+                ],
+                [
+                    0.133,
+                    0.0595,
+                    -0.189
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    -0.189
+                ]
+            ]
+        }
+    },
+    "car_vanguard": {
+        "nombre": "Vanguard",
+        "kind": "police",
+        "rol": "patrulla de policia",
+        "archivos": {
+            "base": "car_vanguard.obj",
+            "glow": "car_vanguard_glow.obj"
+        },
+        "ruedas": {
+            "radio": 0.0595,
+            "ancho": 0.035,
+            "posiciones": [
+                [
+                    0.133,
+                    0.0595,
+                    0.196
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    0.196
+                ],
+                [
+                    0.133,
+                    0.0595,
+                    -0.196
+                ],
+                [
+                    -0.133,
+                    0.0595,
+                    -0.196
+                ]
+            ]
+        }
+    },
+    "wheel_standard": {
+        "nombre": "Rueda",
+        "kind": "-",
+        "rol": "rueda opcional (eje en X)",
+        "archivos": {
+            "base": "wheel_standard.obj"
+        }
+    },
+    "av_lifeline": {
+        "nombre": "Lifeline AV",
+        "kind": "ambulance",
+        "rol": "ambulancia voladora",
+        "archivos": {
+            "base": "av_lifeline.obj",
+            "glow": "av_lifeline_glow.obj"
+        },
+        "ruedas": null
+    },
+    "saka_tower": {
+        "nombre": "Saka Tower",
+        "kind": "landmark",
+        "rol": "torre corporativa",
+        "archivos": {
+            "base": "saka_tower.obj",
+            "glow": "saka_tower_glow.obj"
+        }
+    }
+}
