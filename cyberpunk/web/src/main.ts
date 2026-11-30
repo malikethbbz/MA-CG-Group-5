@@ -47,6 +47,8 @@ type CityState = {
 };
 
 const api = "http://127.0.0.1:8586";
+const towerSite = { row: 18, column: 17 };
+
 function getElement<T extends HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`No se encontró el elemento ${selector}.`);
@@ -366,9 +368,6 @@ function render(): void {
     drawCube(viewProjection, 0, -0.28, 0, state.width / 2, 0.08, state.height / 2, colors.ground);
     if (streets) drawMesh(streets, viewProjection, M4.identity(), [1, 1, 1, 1]);
     if (carRoutes) drawMesh(carRoutes, viewProjection, M4.identity(), [1, 1, 1, 1]);
-    const towerRow = state.height / 2 - 1;
-    const towerColumn = state.width / 2 - 1;
-
     for (let row = 0; row < state.height; row++) {
       for (let column = 0; column < state.width; column++) {
         const symbol = state.map[row][column];
@@ -379,8 +378,8 @@ function render(): void {
           if (sidewalk) {
             drawMesh(sidewalk, viewProjection, M4.translation(V3.create(x, buildingBase, z)), [1, 1, 1, 1]);
           }
-          if ((row === towerRow || row === towerRow + 1) &&
-              (column === towerColumn || column === towerColumn + 1)) {
+          if ((row === towerSite.row || row === towerSite.row + 1) &&
+              (column === towerSite.column || column === towerSite.column + 1)) {
             continue;
           }
           if (buildings.length) {
@@ -403,7 +402,11 @@ function render(): void {
       }
     }
 
-    const towerWorld = M4.translation(V3.create(0, -0.0038, 0));
+    const [towerX, towerZ] = cellPosition(
+      towerSite.column + 0.5,
+      state.height - towerSite.row - 1.5,
+    );
+    const towerWorld = M4.translation(V3.create(towerX, -0.0038, towerZ));
     for (const mesh of meshes.tower) drawMesh(mesh, viewProjection, towerWorld, [1, 1, 1, 1]);
 
     for (const light of state.trafficLights) {
@@ -481,11 +484,9 @@ function render(): void {
 
 function showState(nextState: CityState): void {
   if (!state || state.map.join("\n") !== nextState.map.join("\n")) {
-    const centerRow = nextState.height / 2 - 1;
-    const centerColumn = nextState.width / 2 - 1;
-    if (!Number.isInteger(centerRow) || !Number.isInteger(centerColumn) ||
-        ![0, 1].every(row => [0, 1].every(column => nextState.map[centerRow + row]?.[centerColumn + column] === "#"))) {
-      throw new Error("La torre central necesita cuatro celdas de edificio en el centro del mapa.");
+    if (![0, 1].every(row => [0, 1].every(column =>
+      nextState.map[towerSite.row + row]?.[towerSite.column + column] === "#"))) {
+      throw new Error("La torre necesita cuatro celdas de edificio en su sitio.");
     }
     roadLayout = findCrosswalks(nextState.map, intersectionDirections);
     const geometry = createCyberStreets(nextState.map, roadLayout.crossings, roadLayout.intersections);

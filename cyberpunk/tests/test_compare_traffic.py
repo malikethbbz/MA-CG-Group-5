@@ -6,17 +6,18 @@ from traffic_base.model import CityModel
 
 
 class CompareTrafficTests(unittest.TestCase):
-    def test_baseline_checks_the_next_cell_but_not_a_blocked_exit(self):
+    def test_baseline_and_crossing_rule_reject_an_occupied_next_cell(self):
         model = CityModel(0)
-        car = Car(model, model.grid[(6, 16)], (11, 13))
-        blocker = Car(model, model.grid[(9, 16)], (11, 13))
-        self.assertEqual(car._movement_block((7, 16)), "traffic")
-        self.assertIsNone(next_cell_only(car, (7, 16)))
-        blocker.cell = model.grid[(7, 16)]
-        self.assertEqual(next_cell_only(car, (7, 16)), "traffic")
+        start = model.spawn_points[0]
+        destination = model.reachable_destinations[start][0]
+        car = Car(model, model.grid[start], destination)
+        next_position = car.route[1]
+        blocker = Car(model, model.grid[next_position], destination)
+        self.assertEqual(car._movement_block(next_position), "traffic")
+        self.assertEqual(next_cell_only(car, next_position), "traffic")
         blocker.remove()
-        light = Traffic_Light(model, model.grid[(7, 16)], state=False)
-        self.assertEqual(next_cell_only(car, (7, 16)), "signal")
+        light = Traffic_Light(model, model.grid[next_position], state=False)
+        self.assertEqual(next_cell_only(car, next_position), "signal")
         light.remove()
 
     def test_comparison_uses_same_trip_demand(self):

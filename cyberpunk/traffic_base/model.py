@@ -80,8 +80,6 @@ class CityModel(Model):
                     Obstacle(self, cell)
                 elif symbol == "D":
                     Destination(self, cell)
-                    for direction in special_roads[(row_index, column)]:
-                        Road(self, cell, direction)
                 else:
                     raise ValueError(
                         f"Unsupported map symbol {symbol!r} at row "
@@ -122,7 +120,7 @@ class CityModel(Model):
                         raise ValueError(f"Overlapping intersections at {point}.")
                     self.intersections_by_cell[point] = crossing
 
-        self.spawn_points = [(0, self.height - 2), (self.width - 1, 1)]
+        self.spawn_points = [(3, 30)]
         for point in self.spawn_points:
             if not any(isinstance(agent, Road) for agent in self.grid[point].agents):
                 raise ValueError(f"Spawn point {point} must be on a road.")
@@ -174,7 +172,7 @@ class CityModel(Model):
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
-        """Connect neighboring road cells in their permitted directions."""
+        """Connect each road cell to its permitted outgoing neighbor."""
         graph = nx.DiGraph()
 
         for cell in self.grid.all_cells.cells:
@@ -194,8 +192,22 @@ class CityModel(Model):
                 if direction not in data["directions"]:
                     continue
                 neighbor = (point[0] + dx, point[1] + dy)
-                if neighbor in graph and direction in graph.nodes[neighbor]["directions"]:
+                if neighbor in graph:
                     graph.add_edge(point, neighbor)
+
+        destination_cells = {
+            cell.coordinate
+            for cell in self.grid.all_cells.cells
+            if any(isinstance(agent, Destination) for agent in cell.agents)
+        }
+        destination_approaches = {
+            (x + dx, y + dy)
+            for x, y in destination_cells
+            for dx, dy in DIRECTION_OFFSETS.values()
+            if (x + dx, y + dy) in graph
+        }
+        for point in graph:
+            graph.nodes[point]["destination"] = point in destination_approaches
 
         return graph
 
@@ -229,57 +241,28 @@ class CityModel(Model):
 
     @staticmethod
     def _infer_special_roads(map_rows, data_dictionary):
-        """Find the road directions hidden under traffic lights and destinations."""
+        """Find road directions hidden under traffic lights."""
         arrows = {symbol: data_dictionary[symbol] for symbol in ("v", "^", ">", "<")}
         special_cells = {
             (row_index, column)
             for row_index, row in enumerate(map_rows)
             for column, symbol in enumerate(row)
-            if symbol in ("S", "s", "D")
+            if symbol in ("S", "s")
         }
         directions = {point: set() for point in special_cells}
         height, width = len(map_rows), len(map_rows[0])
 
-        def symbol_at(row, column):
-            if 0 <= row < height and 0 <= column < width:
-                return map_rows[row][column]
-            return None
-
-        axes = (
-            ((-1, 0), (1, 0), ("v", "^")),
-            ((0, -1), (0, 1), ("<", ">")),
-        )
-
-        changed = True
-        while changed:
-            changed = False
-            for row, column in special_cells:
-                for (first_row, first_column), (second_row, second_column), _ in axes:
-                    first = symbol_at(row + first_row, column + first_column)
-                    second = symbol_at(row + second_row, column + second_column)
-
-                    for arrow, opposite in ((first, second), (second, first)):
-                        if arrow in arrows and (
-                            opposite in arrows and arrows[opposite] == arrows[arrow]
-                            or opposite in ("S", "s", "D")
-                        ):
-                            if arrows[arrow] not in directions[(row, column)]:
-                                directions[(row, column)].add(arrows[arrow])
-                                changed = True
-
-                    for neighbor_row, neighbor_column in (
-                        (row + first_row, column + first_column),
-                        (row + second_row, column + second_column),
-                    ):
-                        neighbor = (neighbor_row, neighbor_column)
-                        if neighbor not in special_cells:
-                            continue
-                        for direction in directions[neighbor]:
-                            is_vertical = direction in ("Up", "Down")
-                            if is_vertical == (first_column == second_column):
-                                if direction not in directions[(row, column)]:
-                                    directions[(row, column)].add(direction)
-                                    changed = True
+        for row, column in special_cells:
+            for neighbor_row, neighbor_column in (
+                (row - 1, column),
+                (row + 1, column),
+                (row, column - 1),
+                (row, column + 1),
+            ):
+                if 0 <= neighbor_row < height and 0 <= neighbor_column < width:
+                    symbol = map_rows[neighbor_row][neighbor_column]
+                    if symbol in arrows:
+                        directions[(row, column)].add(arrows[symbol])
 
         unresolved = [point for point, roads in directions.items() if not roads]
         if unresolved:

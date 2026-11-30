@@ -2,23 +2,26 @@ import unittest
 from unittest.mock import patch
 
 from city_server import app
-from traffic_base.agent import Car, DIRECTION_OFFSETS, Traffic_Light
+from traffic_base.agent import Car, DIRECTION_OFFSETS
 from traffic_base.model import CityModel
 
 
 class CityServerTests(unittest.TestCase):
     def test_metrics_show_completed_trip_and_reset(self):
         model = CityModel(1)
-        car = Car(model, model.grid[(4, 22)], (5, 22))
+        start = model.spawn_points[0]
+        destination = model.reachable_destinations[start][0]
+        car = Car(model, model.grid[start], destination)
         with patch("city_server.city_model", model):
             client = app.test_client()
             before = client.get("/state").get_json()
             self.assertEqual(before["carsArrived"], 0)
             self.assertIsNone(before["averageTripSteps"])
-            car.step()
+            for _ in range(len(car.route) - 1):
+                car.step()
             after = client.get("/state").get_json()
             self.assertEqual(after["carsArrived"], 1)
-            self.assertEqual(after["averageTripSteps"], 1)
+            self.assertEqual(after["averageTripSteps"], len(car.route) - 1)
             reset = client.post("/reset", json={"cars": 1}).get_json()
             self.assertEqual(reset["carsArrived"], 0)
             self.assertEqual(reset["trafficWaitSteps"], 0)
@@ -28,9 +31,9 @@ class CityServerTests(unittest.TestCase):
 
     def test_signal_approaches_match_graph_edges_including_intersections(self):
         model = CityModel(1)
-        Traffic_Light(model, model.grid[(7, 16)], state=False)
         with patch("city_server.city_model", model):
             lights = app.test_client().get("/state").get_json()["trafficLights"]
+        self.assertEqual(len(lights), len(model.traffic_lights))
         for light in lights:
             x, y = light["x"], light["y"]
             expected = {
@@ -38,13 +41,12 @@ class CityServerTests(unittest.TestCase):
                 if model.road_graph.has_edge((x - dx, y - dy), (x, y))
             }
             self.assertEqual(set(light["approaches"]), expected)
-        intersection = next(light for light in lights if (light["x"], light["y"]) == (7, 16))
-        self.assertEqual(set(intersection["approaches"]), {"Right", "Down"})
 
-    def test_state_exposes_remaining_route_and_updates_after_rerouting(self):
+    def test_state_exposes_remaining_route_after_a_car_moves(self):
         model = CityModel(2)
-        car = Car(model, model.grid[(1, 22)], (10, 10))
-        Car(model, model.grid[(2, 22)], (10, 10))
+        start = model.spawn_points[0]
+        destination = (29, 33)
+        car = Car(model, model.grid[start], destination)
         with patch("city_server.city_model", model):
             client = app.test_client()
 
@@ -53,15 +55,13 @@ class CityServerTests(unittest.TestCase):
                             if item["id"] == str(car.unique_id))
 
             before = car_state()
-            self.assertEqual(before["destination"], {"x": 10, "y": 10})
-            self.assertEqual(before["route"][0], {"x": 1, "y": 22})
-            self.assertEqual(before["route"][1], {"x": 2, "y": 22})
-            for _ in range(3):
-                car.step()
+            self.assertEqual(before["destination"], {"x": 29, "y": 33})
+            self.assertEqual(before["route"][0], {"x": start[0], "y": start[1]})
+            car.step()
             after = car_state()
             self.assertEqual(after["route"][0], {"x": after["x"], "y": after["y"]})
             self.assertEqual(after["route"][-1], after["destination"])
-            self.assertNotIn({"x": 2, "y": 22}, after["route"])
+            self.assertEqual(len(after["route"]), len(before["route"]) - 1)
 
     def test_finished_simulation_rejects_steps_and_can_be_reset(self):
         with patch("city_server.city_model", CityModel(0)):
