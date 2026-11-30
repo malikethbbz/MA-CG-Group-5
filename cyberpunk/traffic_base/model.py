@@ -11,6 +11,9 @@ from .agent import Car, Destination, DIRECTION_OFFSETS, Obstacle, Road, Traffic_
 class CityModel(Model):
     """Create the Mesa city model from the cyberpunk character map."""
 
+    GREEN_STEPS = 8
+    ALL_RED_STEPS = 2
+
     def __init__(self, N, seed=42):
         super().__init__(seed=seed)
 
@@ -18,6 +21,7 @@ class CityModel(Model):
         dictionary_path = city_files / "mapDictionary.json"
         map_path = city_files / "2026_cyberpunk.txt"
         intersections_path = city_files / "intersections.json"
+        signal_groups_path = city_files / "traffic_light_groups.json"
 
         with dictionary_path.open(encoding="utf-8") as dictionary_file:
             data_dictionary = json.load(dictionary_file)
@@ -35,8 +39,16 @@ class CityModel(Model):
 
         self.num_agents = N
         self.cars_created = 0
+        self.cars_arrived = 0
+        self.completed_trip_steps = 0
+        self.traffic_wait_steps = 0
+        self.signal_wait_steps = 0
+        self.intersection_wait_steps = 0
+        self.accepting_cars = N > 0
+        self.stop_reason = None if self.accepting_cars else "limit"
         self.spawn_interval = 10
         self._next_spawn_point = 0
+        self._last_destination = None
         self.traffic_lights = []
         self.grid = OrthogonalMooreGrid(
             [self.width, self.height], capacity=100, torus=False
@@ -100,12 +112,55 @@ class CityModel(Model):
             if not any(road.direction == direction for road in roads):
                 Road(self, cell, direction)
 
+        intersection_cells = {(item["x"], item["y"]) for item in intersections}
+        self.intersections_by_cell = {}
+        for x, y in intersection_cells:
+            crossing = frozenset(((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)))
+            if crossing <= intersection_cells:
+                for point in crossing:
+                    if point in self.intersections_by_cell:
+                        raise ValueError(f"Overlapping intersections at {point}.")
+                    self.intersections_by_cell[point] = crossing
+
         self.spawn_points = [(0, self.height - 2), (self.width - 1, 1)]
         for point in self.spawn_points:
             if not any(isinstance(agent, Road) for agent in self.grid[point].agents):
                 raise ValueError(f"Spawn point {point} must be on a road.")
 
         self.road_graph = self._build_road_graph()
+        with signal_groups_path.open(encoding="utf-8") as groups_file:
+            signal_groups = json.load(groups_file)
+        self.signal_groups = []
+        for group in signal_groups:
+            lights = {"horizontal": [], "vertical": []}
+            for axis, directions in (
+                ("horizontal", {"Left", "Right"}),
+                ("vertical", {"Up", "Down"}),
+            ):
+                for position in group[axis]:
+                    point = tuple(position)
+                    if point not in self.road_graph:
+                        raise ValueError(f"Signal {point} must be on a road.")
+                    predecessors = list(self.road_graph.predecessors(point))
+                    if len(predecessors) != 1:
+                        raise ValueError(f"Signal {point} must have one approach.")
+                    previous = predecessors[0]
+                    offset = (point[0] - previous[0], point[1] - previous[1])
+                    direction = next(
+                        name for name, delta in DIRECTION_OFFSETS.items() if delta == offset
+                    )
+                    cell = self.grid[point]
+                    if direction not in directions or any(
+                        isinstance(agent, Traffic_Light) for agent in cell.agents
+                    ):
+                        raise ValueError(f"Invalid {axis} signal at {point}.")
+                    light = Traffic_Light(
+                        self, cell, state=axis == "horizontal", coordinated=True
+                    )
+                    lights[axis].append(light)
+                    self.traffic_lights.append(light)
+            self.signal_groups.append(lights)
+
         self.reachable_destinations = {}
         for point in self.spawn_points:
             paths = nx.single_source_shortest_path(self.road_graph, point)
@@ -116,7 +171,7 @@ class CityModel(Model):
             if not destinations:
                 raise ValueError(f"No destination is reachable from spawn point {point}.")
             self.reachable_destinations[point] = destinations
-        self.running = True
+        self.running = self.accepting_cars
 
     def _build_road_graph(self):
         """Connect neighboring road cells in their permitted directions."""
@@ -144,13 +199,33 @@ class CityModel(Model):
 
         return graph
 
-    def find_route(self, start, destination):
-        """Return the shortest route to a destination, or raise if none exists."""
+    def find_route(self, start, destination, avoid=None):
+        """Return the shortest route, optionally avoiding occupied road cells."""
         if destination not in self.road_graph:
             raise nx.NodeNotFound(f"Destination {destination} is not a road cell.")
         if not self.road_graph.nodes[destination]["destination"]:
             raise ValueError(f"Cell {destination} is not a destination.")
-        return nx.shortest_path(self.road_graph, source=start, target=destination)
+        if avoid and destination in avoid:
+            raise nx.NetworkXNoPath(f"Destination {destination} is occupied.")
+        graph = self.road_graph
+        if avoid:
+            graph = graph.copy()
+            graph.remove_nodes_from(set(avoid) - {start})
+        return nx.shortest_path(graph, source=start, target=destination)
+
+    def exit_reserved(self, position, exclude=None):
+        for car in self.agents:
+            if not isinstance(car, Car) or car is exclude:
+                continue
+            crossing = self.intersections_by_cell.get(car.cell.coordinate)
+            if crossing is None:
+                continue
+            for point in car.route[car.route_index + 1:]:
+                if point not in crossing:
+                    if point == position:
+                        return True
+                    break
+        return False
 
     @staticmethod
     def _infer_special_roads(map_rows, data_dictionary):
@@ -215,13 +290,33 @@ class CityModel(Model):
 
     def step(self):
         """Advance the model by one step."""
-        if (
-            self.steps % self.spawn_interval == 0
-            and self.cars_created < self.num_agents
-        ):
-            self._spawn_car()
+        if not self.running:
+            return
+        phase = self.steps % (2 * (self.GREEN_STEPS + self.ALL_RED_STEPS))
+        horizontal_green = phase < self.GREEN_STEPS
+        vertical_green = (
+            self.GREEN_STEPS + self.ALL_RED_STEPS
+            <= phase < 2 * self.GREEN_STEPS + self.ALL_RED_STEPS
+        )
+        for group in self.signal_groups:
+            for light in group["horizontal"]:
+                light.state = horizontal_green
+            for light in group["vertical"]:
+                light.state = vertical_green
+
+        if self.accepting_cars and self.steps % self.spawn_interval == 0:
+            if not self._spawn_car():
+                self.accepting_cars = False
+                self.stop_reason = "spawn_blocked"
+            elif self.cars_created >= self.num_agents:
+                self.accepting_cars = False
+                self.stop_reason = "limit"
 
         self.agents.shuffle_do("step")
+        if not self.accepting_cars and not any(
+            isinstance(agent, Car) for agent in self.agents
+        ):
+            self.running = False
 
     def _spawn_car(self):
         for offset in range(len(self.spawn_points)):
@@ -231,11 +326,22 @@ class CityModel(Model):
             point = self.spawn_points[point_index]
             cell = self.grid[point]
 
-            if any(isinstance(agent, Car) for agent in cell.agents):
+            if (
+                any(isinstance(agent, Car) for agent in cell.agents)
+                or self.exit_reserved(point)
+            ):
                 continue
 
-            destination = self.random.choice(self.reachable_destinations[point])
+            candidates = [
+                destination for destination in self.reachable_destinations[point]
+                if destination != self._last_destination
+            ]
+            if not candidates:
+                raise ValueError(f"No hay un destino diferente alcanzable desde {point}.")
+            destination = self.random.choice(candidates)
             Car(self, cell, destination)
+            self._last_destination = destination
             self.cars_created += 1
             self._next_spawn_point = (point_index + 1) % len(self.spawn_points)
-            return
+            return True
+        return False

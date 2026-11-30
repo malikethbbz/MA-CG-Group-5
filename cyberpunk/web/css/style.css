@@ -71,6 +71,7 @@ main {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .scene-help {
@@ -141,8 +142,13 @@ button.primary {
 }
 
 button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.55;
+}
+
+.camera-reset {
+  width: 100%;
+  margin-top: 7px;
 }
 
 .stats {
@@ -164,6 +170,39 @@ button:disabled {
   color: #f3f5ff;
   font-size: 13px;
   font-weight: 600;
+}
+
+.route-help {
+  margin: -7px 0 8px;
+  color: #8991ad;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.metrics-help {
+  margin: 8px 0 0;
+}
+
+.route-list {
+  display: grid;
+  gap: 7px;
+  max-height: 145px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #c4c9da;
+  font-size: 12px;
+}
+
+.route-list li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.route-list .swatch {
+  flex: 0 0 12px;
 }
 
 .legend-title {

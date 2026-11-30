@@ -16,6 +16,7 @@ export interface Material {
     Ks?: number[];  // The specular a_color
     Kd?: number[];  // The diffuse color
     Ke?: number[];  // The emission color (lights that glow)
+    mapKd?: string;
 }
 
 // Name of the material that is painted with the object's own color
@@ -94,6 +95,8 @@ export class ObjLoader {
             let flag = 1;
             if (this.materialNameInUse == REPAINT_MATERIAL) {
                 flag = 0;
+            } else if (material?.mapKd) {
+                flag = 3;
             } else if (material?.Ke && material.Ke.some(value => value > 0)) {
                 flag = 2;
             }
@@ -107,6 +110,22 @@ export class ObjLoader {
      * Vertex Array Object (VAO) for WebGL.
      */
     loadObj(objString: string): ObjArrays {
+        return this.readObj(objString, 'none')[''];
+    }
+
+    loadObjGroups(objString: string): Record<string, ObjArrays> {
+        return this.readObj(objString, 'object');
+    }
+
+    loadObjMaterials(objString: string): Record<string, ObjArrays> {
+        return this.readObj(objString, 'material');
+    }
+
+    getMaterial(name: string): Material | undefined {
+        return this.materials[name];
+    }
+
+    private readObj(objString: string, grouped: 'none' | 'object' | 'material'): Record<string, ObjArrays> {
 
         // Initialize a dummy item in the lists as index 0
         // This will make it easier to handle indices starting at 1 as used by OBJ
@@ -118,12 +137,20 @@ export class ObjLoader {
         };
 
         // The array with the attributes that will be passed to WebGL
-        const arrays: ObjArrays = {
-            a_position: { numComponents: 3, data: [ ] },
-            a_color:    { numComponents: 4, data: [ ] },
-            a_normal:   { numComponents: 3, data: [ ] },
-            a_texCoord: { numComponents: 2, data: [ ] }
+        const groups: Record<string, ObjArrays> = {};
+        let group = '';
+        const getArrays = (): ObjArrays => {
+            if (!groups[group]) {
+                groups[group] = {
+                    a_position: { numComponents: 3, data: [ ] },
+                    a_color:    { numComponents: 4, data: [ ] },
+                    a_normal:   { numComponents: 3, data: [ ] },
+                    a_texCoord: { numComponents: 2, data: [ ] }
+                };
+            }
+            return groups[group];
         };
+        if (grouped == 'none') getArrays();
 
         let partInfo: number[];
         const lines = objString.split('\n');
@@ -140,11 +167,16 @@ export class ObjLoader {
             } else if (keyword == 'vt') {
                 partInfo = parts.slice(1).map(Number);
                 objData.textures.push(partInfo);
+            } else if (keyword == 'o' && grouped == 'object') {
+                group = parts.slice(1).join(' ');
             } else if (keyword == 'f') {
-                this.parseFace(parts, objData, arrays);
+                for (let i = 2; i < parts.length - 1; i++) {
+                    this.parseFace(['f', parts[1], parts[i], parts[i + 1]], objData, getArrays());
+                }
             } else if (keyword == 'usemtl') {
                 this.materialNameInUse = parts[1];
                 this.materialInUse = this.materials[parts[1]];
+                if (grouped == 'material') group = parts[1];
             }
         });
 
@@ -154,7 +186,7 @@ export class ObjLoader {
         //console.log("OBJ DATA:")
         //console.log(objData);
 
-        return arrays;
+        return groups;
     }
 
     /*
@@ -184,6 +216,8 @@ export class ObjLoader {
                 currentMtl.Ks = values;
             } else if (keyword == 'Ke') {
                 currentMtl.Ke = values;
+            } else if (keyword == 'map_Kd') {
+                currentMtl.mapKd = parts.slice(1).join(' ');
             }
         });
     }
