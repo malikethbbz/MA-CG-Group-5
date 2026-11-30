@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 web/node_modules/
 web/dist/
+modelos3d/cyberpunk_city_obj/
+modelos3d/psx_cyberpunk_neon_city_obj/
