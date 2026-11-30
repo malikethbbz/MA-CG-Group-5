@@ -32,8 +32,8 @@ npm run dev
 ```
 
 Abre <http://127.0.0.1:5174/>. Usa **Iniciar** para avanzar automáticamente,
-**Un paso** para avanzar una vez y **Reiniciar** para cambiar la cantidad de
-carros. Arrastra la escena para girar y usa la rueda del ratón para acercar o
+**Un paso** para avanzar una vez y **Reiniciar** para empezar de nuevo con el
+límite de carros escrito (0 = sin límite). Arrastra la escena para girar y usa la rueda del ratón para acercar o
 alejar.
 
 La vista usa los modelos Voltaro, Metro Cab y Saka Tower de `modelos3d`, con
@@ -46,31 +46,31 @@ La biblioteca de matrices procede de TC2008B y su licencia está incluida en
 `web/LICENSE-TC2008B`. El proyecto no necesita una copia separada de TC2008B
 para ejecutar la vista.
 
-## Grafo de calles
+## Mapa y reglas
 
-`CityModel.road_graph` es un grafo dirigido de las calles reconocidas por el
-modelo. Una conexión solo existe cuando ambas celdas permiten avanzar en ese
-sentido. Una celda con varias direcciones permite cambiar de calle; los destinos
-permiten el paso, excepto cuando son el destino asignado al carro.
+El modelo usa el mapa del curso, `city_files/2025_base.txt` (36 × 35 celdas), con
+los símbolos de `city_files/mapDictionary.json`.
 
-Como el mapa de texto solo permite un carácter por celda, las direcciones
-verticales que también atraviesan los cruces centrales se indican en
-`city_files/intersections.json`. Las coordenadas usan el sistema `(x, y)` de
-Mesa. El modelo añade esas direcciones a las calles correspondientes antes de
-construir el grafo, sin modificar los símbolos del mapa.
+- **Calles:** `CityModel.road_graph` es un grafo dirigido. Un carro puede avanzar,
+  cambiarse de carril o cruzar una calle, pero nunca ir en contra del sentido de la
+  celda donde está ni de la celda a la que entra, ni meterse al carril contrario.
+  Moverse de lado cuesta 1.5 y avanzar cuesta 1, así que las rutas solo cambian de
+  carril cuando lo necesitan.
+- **Semáforos:** están en la calle, justo antes de cada cruce. Cada uno apunta en
+  el mismo sentido que la calle que lo alimenta. Los dos grupos comparten un ciclo
+  de 22 pasos: los `s` están en verde los primeros 7 y los `S` los siguientes 15,
+  así que dos calles que se cruzan nunca tienen verde al mismo tiempo.
+- **Destinos:** están dentro de las manzanas, junto a una calle. Se entra desde
+  cualquier calle de al lado y no tienen salida, así que ninguna ruta pasa por un
+  destino que no sea el suyo.
+- **Carros:** cada 10 pasos aparece un carro en cada esquina libre del mapa, con un
+  destino al azar. Siguen la ruta más barata y esperan si la siguiente celda tiene
+  otro carro o un semáforo en rojo. Al llegar a su destino desaparecen.
+- **Fin:** la simulación se detiene cuando en un paso de aparición no se puede agregar
+  ningún carro porque las cuatro esquinas están ocupadas. Si se pone un límite de
+  carros, también se detiene cuando todos llegaron.
 
-`model.find_route(inicio, destino)` devuelve una ruta más corta en coordenadas
-Mesa `(x, y)`. Si no existe, NetworkX reporta `NetworkXNoPath`. Por ahora el
-grafo no considera semáforos ni tráfico al calcular la ruta. Al aparecer, cada
-carro recibe un destino alcanzable y sigue una ruta más corta; espera si la
-siguiente celda está ocupada o tiene un semáforo en rojo. Desaparece solo al
-llegar a su destino. Todavía no recalcula su ruta.
-El mapa no permite llegar a todos los destinos desde ambos puntos de inicio.
-Desde `(0, 14)` son alcanzables `(1, 11)`, `(6, 14)` y `(8, 7)`; desde
-`(15, 1)`, solo `(12, 1)`. El destino `(8, 5)` no es alcanzable desde estos
-inicios con las conexiones actuales.
-
-Para comprobar las rutas:
+Para correr las pruebas:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests

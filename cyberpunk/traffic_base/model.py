@@ -7,41 +7,64 @@ from mesa.discrete_space import OrthogonalMooreGrid
 
 from .agent import Car, Destination, DIRECTION_OFFSETS, Obstacle, Road, Traffic_Light
 
+# Changing lanes or crossing a street costs more than driving straight,
+# so routes only move sideways when they need to.
+STRAIGHT_COST = 1
+SIDEWAYS_COST = 1.5
+
+
+def is_legal_move(move, from_direction, to_direction):
+    """A move may not go against the direction of either cell, and may not enter
+    the opposite lane. Sideways moves are legal: that is how a car changes lanes
+    or crosses a street at an intersection."""
+    from_x, from_y = DIRECTION_OFFSETS[from_direction]
+    to_x, to_y = DIRECTION_OFFSETS[to_direction]
+    if move[0] * from_x + move[1] * from_y < 0:
+        return False
+    if move[0] * to_x + move[1] * to_y < 0:
+        return False
+    return (to_x, to_y) != (-from_x, -from_y)
+
 
 class CityModel(Model):
-    """Create the Mesa city model from the cyberpunk character map."""
+    """Mesa city model built from the course map (city_files/2025_base.txt)."""
 
-    def __init__(self, N, seed=42):
+    def __init__(self, N=0, seed=42):
         super().__init__(seed=seed)
 
         city_files = Path(__file__).resolve().parent.parent / "city_files"
-        dictionary_path = city_files / "mapDictionary.json"
-        map_path = city_files / "2026_cyberpunk.txt"
-        intersections_path = city_files / "intersections.json"
-
-        with dictionary_path.open(encoding="utf-8") as dictionary_file:
+        with (city_files / "mapDictionary.json").open(encoding="utf-8") as dictionary_file:
             data_dictionary = json.load(dictionary_file)
-
-        map_rows = map_path.read_text(encoding="utf-8").splitlines()
-        if not map_rows or not map_rows[0]:
-            raise ValueError(f"Map is empty: {map_path}")
+        map_rows = (city_files / "2025_base.txt").read_text(encoding="utf-8").splitlines()
 
         self.map_rows = map_rows
         self.width = len(map_rows[0])
         self.height = len(map_rows)
         if any(len(row) != self.width for row in map_rows):
             raise ValueError("Every map row must have the same width.")
-        special_roads = self._infer_special_roads(map_rows, data_dictionary)
 
+        # N is the most cars the simulation will create. 0 means no limit: cars keep
+        # coming every 10 steps until none can be added.
         self.num_agents = N
         self.cars_created = 0
+        self.cars_arrived = 0
         self.spawn_interval = 10
-        self._next_spawn_point = 0
-        self.traffic_lights = []
+        self.stop_reason = None
+
+        # Both groups of lights share one cycle: "s" lights are green first,
+        # then "S" lights, so two crossing streets are never green together.
+        self.short_green = int(data_dictionary["s"])
+        self.long_green = int(data_dictionary["S"])
+        self.light_cycle = self.short_green + self.long_green
+
         self.grid = OrthogonalMooreGrid(
             [self.width, self.height], capacity=100, torus=False
         )
+        self.traffic_lights = []
+        self.road_directions = {}
+        self.destinations = set()
 
+        light_cells = []
         for row_index, row in enumerate(map_rows):
             for column, symbol in enumerate(row):
                 if symbol not in data_dictionary:
@@ -49,193 +72,124 @@ class CityModel(Model):
                         f"Map symbol {symbol!r} at row {row_index}, "
                         f"column {column} is missing from mapDictionary.json."
                     )
-
-                cell = self.grid[(column, self.height - row_index - 1)]
+                position = (column, self.height - row_index - 1)
+                cell = self.grid[position]
 
                 if symbol in ("v", "^", ">", "<"):
                     Road(self, cell, data_dictionary[symbol])
+                    self.road_directions[position] = data_dictionary[symbol]
                 elif symbol in ("S", "s"):
-                    traffic_light = Traffic_Light(
-                        self,
-                        cell,
-                        False if symbol == "S" else True,
-                        int(data_dictionary[symbol]),
+                    light = Traffic_Light(
+                        self, cell, symbol == "s", int(data_dictionary[symbol])
                     )
-                    self.traffic_lights.append(traffic_light)
-                    for direction in special_roads[(row_index, column)]:
-                        Road(self, cell, direction)
+                    self.traffic_lights.append(light)
+                    light_cells.append(position)
                 elif symbol == "#":
                     Obstacle(self, cell)
                 elif symbol == "D":
                     Destination(self, cell)
-                    for direction in special_roads[(row_index, column)]:
-                        Road(self, cell, direction)
-                else:
-                    raise ValueError(
-                        f"Unsupported map symbol {symbol!r} at row "
-                        f"{row_index}, column {column}."
-                    )
+                    self.destinations.add(position)
 
-        with intersections_path.open(encoding="utf-8") as intersections_file:
-            intersections = json.load(intersections_file)
-        for intersection in intersections:
-            x = intersection["x"]
-            y = intersection["y"]
-            direction = intersection["direction"]
-            if (
-                not isinstance(x, int)
-                or isinstance(x, bool)
-                or not isinstance(y, int)
-                or isinstance(y, bool)
-                or not 0 <= x < self.width
-                or not 0 <= y < self.height
-                or direction not in DIRECTION_OFFSETS
-            ):
-                raise ValueError(f"Invalid intersection: {intersection!r}")
+        for position, direction in self._infer_light_directions(light_cells).items():
+            Road(self, self.grid[position], direction)
+            self.road_directions[position] = direction
 
-            cell = self.grid[(x, y)]
-            roads = [agent for agent in cell.agents if isinstance(agent, Road)]
-            if not roads or any(isinstance(agent, Obstacle) for agent in cell.agents):
-                raise ValueError(f"Intersection {(x, y)} must be on a road.")
-            if not any(road.direction == direction for road in roads):
-                Road(self, cell, direction)
-
-        self.spawn_points = [(0, self.height - 2), (self.width - 1, 1)]
+        # Cars start at the four corners of the map.
+        self.spawn_points = [
+            (0, 0),
+            (0, self.height - 1),
+            (self.width - 1, 0),
+            (self.width - 1, self.height - 1),
+        ]
         for point in self.spawn_points:
-            if not any(isinstance(agent, Road) for agent in self.grid[point].agents):
+            if point not in self.road_directions:
                 raise ValueError(f"Spawn point {point} must be on a road.")
 
         self.road_graph = self._build_road_graph()
         self.reachable_destinations = {}
         for point in self.spawn_points:
             paths = nx.single_source_shortest_path(self.road_graph, point)
-            destinations = sorted(
-                node for node in paths
-                if node != point and self.road_graph.nodes[node]["destination"]
-            )
+            destinations = sorted(node for node in paths if node in self.destinations)
             if not destinations:
                 raise ValueError(f"No destination is reachable from spawn point {point}.")
             self.reachable_destinations[point] = destinations
         self.running = True
 
+    def _infer_light_directions(self, light_cells):
+        """A light sits on a road, so it points the same way as the road cell that
+        feeds it. Lights can feed other lights, so this repeats until all are known."""
+        known = dict(self.road_directions)
+        pending = set(light_cells)
+        while pending:
+            resolved = {}
+            for x, y in pending:
+                for direction, (dx, dy) in DIRECTION_OFFSETS.items():
+                    if known.get((x - dx, y - dy)) == direction:
+                        resolved[(x, y)] = direction
+            if not resolved:
+                raise ValueError(f"Could not infer a direction for lights at {sorted(pending)}")
+            known.update(resolved)
+            pending -= resolved.keys()
+        return {position: known[position] for position in light_cells}
+
     def _build_road_graph(self):
-        """Connect neighboring road cells in their permitted directions."""
+        """Connect road cells with legal moves. A destination is entered from any road
+        cell beside it and has no way out, so routes never pass through one."""
         graph = nx.DiGraph()
+        for position in self.road_directions:
+            graph.add_node(position, destination=False)
+        for position in self.destinations:
+            graph.add_node(position, destination=True)
 
-        for cell in self.grid.all_cells.cells:
-            roads = [agent for agent in cell.agents if isinstance(agent, Road)]
-            if not roads:
-                continue
-            graph.add_node(
-                cell.coordinate,
-                directions={road.direction for road in roads},
-                destination=any(
-                    isinstance(agent, Destination) for agent in cell.agents
-                ),
-            )
-
-        for point, data in graph.nodes(data=True):
-            for direction, (dx, dy) in DIRECTION_OFFSETS.items():
-                if direction not in data["directions"]:
-                    continue
-                neighbor = (point[0] + dx, point[1] + dy)
-                if neighbor in graph and direction in graph.nodes[neighbor]["directions"]:
-                    graph.add_edge(point, neighbor)
-
+        for (x, y), direction in self.road_directions.items():
+            for move in DIRECTION_OFFSETS.values():
+                target = (x + move[0], y + move[1])
+                if target in self.destinations:
+                    graph.add_edge((x, y), target, weight=STRAIGHT_COST)
+                elif target in self.road_directions and is_legal_move(
+                    move, direction, self.road_directions[target]
+                ):
+                    cost = STRAIGHT_COST if move == DIRECTION_OFFSETS[direction] else SIDEWAYS_COST
+                    graph.add_edge((x, y), target, weight=cost)
         return graph
 
     def find_route(self, start, destination):
-        """Return the shortest route to a destination, or raise if none exists."""
+        """Return the cheapest route to a destination, or raise if none exists."""
         if destination not in self.road_graph:
-            raise nx.NodeNotFound(f"Destination {destination} is not a road cell.")
+            raise nx.NodeNotFound(f"Destination {destination} is not on the map.")
         if not self.road_graph.nodes[destination]["destination"]:
             raise ValueError(f"Cell {destination} is not a destination.")
-        return nx.shortest_path(self.road_graph, source=start, target=destination)
-
-    @staticmethod
-    def _infer_special_roads(map_rows, data_dictionary):
-        """Find the road directions hidden under traffic lights and destinations."""
-        arrows = {symbol: data_dictionary[symbol] for symbol in ("v", "^", ">", "<")}
-        special_cells = {
-            (row_index, column)
-            for row_index, row in enumerate(map_rows)
-            for column, symbol in enumerate(row)
-            if symbol in ("S", "s", "D")
-        }
-        directions = {point: set() for point in special_cells}
-        height, width = len(map_rows), len(map_rows[0])
-
-        def symbol_at(row, column):
-            if 0 <= row < height and 0 <= column < width:
-                return map_rows[row][column]
-            return None
-
-        axes = (
-            ((-1, 0), (1, 0), ("v", "^")),
-            ((0, -1), (0, 1), ("<", ">")),
-        )
-
-        changed = True
-        while changed:
-            changed = False
-            for row, column in special_cells:
-                for (first_row, first_column), (second_row, second_column), _ in axes:
-                    first = symbol_at(row + first_row, column + first_column)
-                    second = symbol_at(row + second_row, column + second_column)
-
-                    for arrow, opposite in ((first, second), (second, first)):
-                        if arrow in arrows and (
-                            opposite in arrows and arrows[opposite] == arrows[arrow]
-                            or opposite in ("S", "s", "D")
-                        ):
-                            if arrows[arrow] not in directions[(row, column)]:
-                                directions[(row, column)].add(arrows[arrow])
-                                changed = True
-
-                    for neighbor_row, neighbor_column in (
-                        (row + first_row, column + first_column),
-                        (row + second_row, column + second_column),
-                    ):
-                        neighbor = (neighbor_row, neighbor_column)
-                        if neighbor not in special_cells:
-                            continue
-                        for direction in directions[neighbor]:
-                            is_vertical = direction in ("Up", "Down")
-                            if is_vertical == (first_column == second_column):
-                                if direction not in directions[(row, column)]:
-                                    directions[(row, column)].add(direction)
-                                    changed = True
-
-        unresolved = [point for point, roads in directions.items() if not roads]
-        if unresolved:
-            raise ValueError(
-                f"Could not infer road directions for map cells: {unresolved}"
-            )
-        return directions
+        return nx.shortest_path(self.road_graph, source=start, target=destination, weight="weight")
 
     def step(self):
         """Advance the model by one step."""
-        if (
-            self.steps % self.spawn_interval == 0
-            and self.cars_created < self.num_agents
-        ):
-            self._spawn_car()
+        if not self.running:
+            return
+
+        limit_reached = self.num_agents and self.cars_created >= self.num_agents
+        if self.steps % self.spawn_interval == 0 and not limit_reached:
+            if self._spawn_car() == 0:
+                self.running = False
+                self.stop_reason = "No se pudo agregar ningún carro"
+                return
 
         self.agents.shuffle_do("step")
 
-    def _spawn_car(self):
-        for offset in range(len(self.spawn_points)):
-            point_index = (self._next_spawn_point + offset) % len(
-                self.spawn_points
-            )
-            point = self.spawn_points[point_index]
-            cell = self.grid[point]
+        if limit_reached and not any(isinstance(agent, Car) for agent in self.agents):
+            self.running = False
+            self.stop_reason = "Todos los carros llegaron"
 
+    def _spawn_car(self):
+        """Add a car on every free spawn point. Return how many were added."""
+        added = 0
+        for point in self.spawn_points:
+            if self.num_agents and self.cars_created >= self.num_agents:
+                break
+            cell = self.grid[point]
             if any(isinstance(agent, Car) for agent in cell.agents):
                 continue
-
             destination = self.random.choice(self.reachable_destinations[point])
             Car(self, cell, destination)
             self.cars_created += 1
-            self._next_spawn_point = (point_index + 1) % len(self.spawn_points)
-            return
+            added += 1
+        return added

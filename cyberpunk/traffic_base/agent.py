@@ -50,6 +50,7 @@ class Car(CellAgent):
         self.cell = next_cell
         self.route_index += 1
         if next_position == self.destination:
+            self.model.cars_arrived += 1
             self.remove()
 
 
@@ -61,10 +62,15 @@ class Traffic_Light(FixedAgent):
         self.cell = cell
         self.state = state
         self.timeToChange = timeToChange
+        # "s" lights are green at the start of the shared cycle, "S" lights after them.
+        self.goes_first = state
 
     def step(self):
-        if self.model.steps % self.timeToChange == 0:
-            self.state = not self.state
+        phase = self.model.steps % self.model.light_cycle
+        if self.goes_first:
+            self.state = phase < self.model.short_green
+        else:
+            self.state = phase >= self.model.short_green
 
 
 class Destination(FixedAgent):
