@@ -194,5 +194,16 @@
             "base": "plaza_zenit.obj",
             "glow": "plaza_zenit_glow.obj"
         }
+    },
+    "semaforo": {
+        "nombre": "Semáforo",
+        "kind": "traffic_light",
+        "rol": "semáforo colgante con luces en los cuatro lados",
+        "archivos": {
+            "base": "semaforo.obj",
+            "glow": "semaforo_glow.obj",
+            "rojo": "semaforo_rojo_body.obj",
+            "verde": "semaforo_verde_body.obj"
+        }
     }
 }

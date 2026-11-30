@@ -145,6 +145,29 @@ siempre tiene el mismo edificio.
 - El color morado o azul que antes llevaba la caja ahora pinta las partes `body` del
   Bloque Colmena. Las otras capas usan el color de su propio `.mtl`.
 
+## Semáforo
+
+Semáforo colgante: un poste en el borde +X de la celda y un brazo que sostiene la caja sobre
+el centro del carril, a 0.86 de altura para que los coches pasen por debajo. La caja tiene
+rojo arriba y verde abajo en sus cuatro lados, así se ve el color desde cualquier ángulo de
+la cámara sin saber hacia dónde va el tráfico. Son 496 triángulos y están en
+`modelos/semaforos/`:
+
+- `semaforo.obj`: poste, brazo, caja y viseras, con colores fijos.
+- `semaforo_glow.obj`: la franja cian de la caja y el anillo de la base (`emissive`).
+- `semaforo_rojo_body.obj` y `semaforo_verde_body.obj`: las micas. Usan el material `body`,
+  así que el código escoge su color en cada cuadro: brillante si esa luz está encendida y
+  oscuro si está apagada.
+
+En `web/src/main.ts`, cada semáforo se dibuja con `M4.translation(x, -0.04, z)`. Además se
+pinta un cuadro rojo o verde sobre la calle, para que el estado se note desde arriba aunque
+un edificio tape la caja.
+
+No se hizo en Blender: `fuente/make_semaforo.py` arma la geometría con cajas y prismas
+octagonales y escribe los `.obj` y `.mtl`. Para cambiar medidas, se editan las constantes
+al inicio de la sección de geometría y se corre:
+`python fuente/make_semaforo.py modelos/semaforos`
+
 ## Si hay que editarlos en Blender
 
 El `.blend` es de Blender 5.3 y los modelos ya están en la posición y escala del proyecto.
