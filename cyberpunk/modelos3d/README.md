@@ -96,7 +96,54 @@ Se puede agregar igual que el monumento (`A` en el mapa):
 
 Para que ocupe más de una celda, se puede escalar en X y Z (por ejemplo × 2).
 
-![Tower](previews/tower.png)
+![Tower](previews/saka_tower.png)
+
+## Edificios nuevos
+
+Tres edificios para cambiar las cajas de color de las celdas de edificio. La Saka Tower
+sigue siendo el único landmark. Los tres usan la misma paleta oscura de la torre y en
+`modelos.json` tienen `kind: "building"`.
+
+![Edificios nuevos junto a la torre](previews/edificios_nuevos.png)
+
+| Modelo | Altura | Triángulos | Archivos |
+| --- | --- | --- | --- |
+| **Nodo Vértice** (variante 0) | 1.6 | 238 | `nodo_vertice.obj`, `nodo_vertice_glow.obj` |
+| **Bloque Colmena** (variante 1) | 2.5 | 292 | `bloque_colmena.obj`, `bloque_colmena_body.obj`, `bloque_colmena_glow.obj` |
+| **Plaza Zenit** (variante 2) | 3.7 | 210 | `plaza_zenit.obj`, `plaza_zenit_glow.obj` |
+
+- **Nodo Vértice**: un centro de datos bajo que ocupa casi toda la celda. En el techo tiene
+  tres ventiladores, una unidad de enfriamiento y una chimenea con luz roja. En la fachada
+  tiene una línea cian alrededor, un rack de luces de estado (dos en rojo) y su logo, un
+  rombo hueco con un punto.
+- **Bloque Colmena**: edificio de departamentos de 6 pisos con franjas horizontales de
+  ventanas (algunas apagadas y otras con luz cian de pantalla). Los pilares de las esquinas
+  y la corona usan el material `body`, así que se repinta con el color de cada edificio,
+  igual que el Voltaro. En la azotea tiene un tinaco, el cuarto de escaleras y dos equipos de aire.
+- **Plaza Zenit**: edificio comercial de tres niveles escalonados hacia atrás. El
+  basamento tiene una banda de anuncio con neón magenta y un letrero de navaja en la esquina
+  izquierda. El último nivel lleva el logo grande (un chevron que apunta hacia arriba) y una
+  antena con luz roja.
+
+Siguen las mismas reglas que la torre: 1 unidad = 1 celda, huella dentro de ±0.46, base en
+Y = 0, frente hacia **+Z** e izquierda en **+X**. Cada `.obj` va con el `.mtl` del mismo
+nombre: el `.obj` normal se dibuja en blanco, `_body` con el color del edificio y `_glow`
+con `emissive = 1`. Ahora los OBJ también traen coordenadas UV (`vt`).
+
+![Vista desde arriba](previews/ciudad_vista_alta.png)
+
+### Cómo se dibujan en la simulación
+
+En `web/src/main.ts`, cada celda `#` del mapa (menos la de la Saka Tower) dibuja uno de los
+tres edificios en lugar de la caja de color. No hace falta cambiar el mapa:
+`buildingVariant(fila, columna)` regresa `(fila + columna) % 3`, así que la misma celda
+siempre tiene el mismo edificio.
+
+- `meshes.buildings` guarda las capas de cada variante: 0 = Nodo Vértice,
+  1 = Bloque Colmena, 2 = Plaza Zenit.
+- Todas las capas usan la misma matriz, `M4.translation(x, -0.2, z)`, igual que la torre.
+- El color morado o azul que antes llevaba la caja ahora pinta las partes `body` del
+  Bloque Colmena. Las otras capas usan el color de su propio `.mtl`.
 
 ## Si hay que editarlos en Blender
 
@@ -105,6 +152,6 @@ Para exportar uno de nuevo:
 
 1. Seleccionarlo y presionar `Alt+G` para mandarlo al origen.
 2. Ir a `File > Export > Wavefront (.obj)` y marcar Selected Only, Forward −Z, Up Y, Normals,
-   Triangulated Mesh y Materials.
+   UV Coordinates, Triangulated Mesh y Materials.
 
 Si Blender no abre el archivo, pueden importar los `.obj` directamente.

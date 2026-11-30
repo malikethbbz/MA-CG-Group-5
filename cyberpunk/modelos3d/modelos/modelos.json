@@ -166,5 +166,33 @@
             "base": "saka_tower.obj",
             "glow": "saka_tower_glow.obj"
         }
+    },
+    "nodo_vertice": {
+        "nombre": "Nodo Vertice",
+        "kind": "building",
+        "rol": "centro de datos bajo (variante 0)",
+        "archivos": {
+            "base": "nodo_vertice.obj",
+            "glow": "nodo_vertice_glow.obj"
+        }
+    },
+    "bloque_colmena": {
+        "nombre": "Bloque Colmena",
+        "kind": "building",
+        "rol": "edificio habitacional (variante 1, repintable)",
+        "archivos": {
+            "base": "bloque_colmena.obj",
+            "body": "bloque_colmena_body.obj",
+            "glow": "bloque_colmena_glow.obj"
+        }
+    },
+    "plaza_zenit": {
+        "nombre": "Plaza Zenit",
+        "kind": "building",
+        "rol": "edificio comercial escalonado (variante 2)",
+        "archivos": {
+            "base": "plaza_zenit.obj",
+            "glow": "plaza_zenit_glow.obj"
+        }
     }
 }
