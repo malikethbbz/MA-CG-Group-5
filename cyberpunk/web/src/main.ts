@@ -49,7 +49,10 @@ type CityState = {
   obstacles: Position[];
   destinations: Position[];
   carsCreated: number;
+  carsArrived: number;
   carLimit: number;
+  running: boolean;
+  stopReason: string | null;
 };
 
 const api = "http://127.0.0.1:8586";
@@ -183,7 +186,7 @@ let playing = false;
 let busy = false;
 let lastTick = 0;
 let angle = 0.58;
-let zoom = 29;
+let zoom = 40; // the course map is 36 x 35 cells, so the camera starts further away
 let dragging = false;
 let previousX = 0;
 const animations = new Map<string, { from: Position; started: number; wheelAngle: number; distance: number }>();
@@ -211,6 +214,9 @@ function cellPosition(x: number, y: number): [number, number] {
   if (!state) return [0, 0];
   return [x - (state.width - 1) / 2, (state.height - 1) / 2 - y];
 }
+
+// The Saka Tower stands on this building cell of the course map, near the middle.
+const TOWER_CELL = { row: 14, column: 22 };
 
 // Same building for the same cell every time, without changing the map.
 function buildingVariant(row: number, column: number): number {
@@ -260,7 +266,7 @@ function render(): void {
     const eye = V3.create(Math.sin(angle) * zoom, zoom * 0.82, Math.cos(angle) * zoom);
     const camera = M4.lookAt(eye, center, V3.create(0, 1, 0));
     const view = M4.inverse(camera);
-    const projection = M4.perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 100);
+    const projection = M4.perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 250);
     const viewProjection = M4.multiply(projection, view);
     gl.useProgram(program);
     drawCube(viewProjection, 0, -0.28, 0, state.width / 2, 0.08, state.height / 2, colors.ground);
@@ -280,7 +286,7 @@ function render(): void {
             const sz = dRow !== 0 ? 0.012 : 0.5;
             drawCube(viewProjection, x + dColumn * 0.488, -0.015, z + dRow * 0.488, sx, 0.006, sz, colors.curb);
           }
-          if (row === 3 && column === 4) {
+          if (row === TOWER_CELL.row && column === TOWER_CELL.column) {
             const world = M4.translation(V3.create(x, -0.02, z));
             for (const mesh of meshes.tower) drawMesh(mesh, viewProjection, world, [1, 1, 1, 1]);
           } else {
@@ -363,8 +369,16 @@ function showState(nextState: CityState): void {
   state = nextState;
   document.querySelector("#step-count")!.textContent = String(state.step);
   document.querySelector("#active-cars")!.textContent = String(state.cars.length);
-  document.querySelector("#created-cars")!.textContent = `${state.carsCreated} / ${state.carLimit}`;
-  statusText.textContent = "Conectado a Mesa";
+  document.querySelector("#created-cars")!.textContent =
+    state.carLimit > 0 ? `${state.carsCreated} / ${state.carLimit}` : String(state.carsCreated);
+  document.querySelector("#arrived-cars")!.textContent = String(state.carsArrived);
+  if (state.running) {
+    statusText.textContent = "Conectado a Mesa";
+  } else {
+    playing = false;
+    playButton.textContent = "Iniciar";
+    statusText.textContent = `Simulación terminada: ${state.stopReason ?? ""}`;
+  }
   errorText.textContent = "";
 }
 
@@ -419,7 +433,7 @@ canvas.addEventListener("pointermove", (event) => {
 });
 canvas.addEventListener("pointerup", () => { dragging = false; });
 canvas.addEventListener("wheel", (event) => {
-  zoom = Math.max(19, Math.min(42, zoom + Math.sign(event.deltaY)));
+  zoom = Math.max(14, Math.min(90, zoom + 2 * Math.sign(event.deltaY)));
   event.preventDefault();
 }, { passive: false });
 

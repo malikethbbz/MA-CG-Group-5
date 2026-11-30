@@ -25,8 +25,8 @@
       </section>
       <aside>
         <h2>Simulación</h2>
-        <label for="car-count">Cantidad de carros</label>
-        <input id="car-count" type="number" min="0" max="50" value="8" />
+        <label for="car-count">Límite de carros (0 = sin límite)</label>
+        <input id="car-count" type="number" min="0" max="500" value="0" />
         <div class="buttons">
           <button id="play-button" class="primary">Iniciar</button>
           <button id="step-button">Un paso</button>
@@ -35,7 +35,8 @@
         <div class="stats">
           <div><span>Paso Mesa</span><strong id="step-count">0</strong></div>
           <div><span>Carros activos</span><strong id="active-cars">0</strong></div>
-          <div><span>Carros creados</span><strong id="created-cars">0 / 8</strong></div>
+          <div><span>Carros creados</span><strong id="created-cars">0</strong></div>
+          <div><span>Carros que llegaron</span><strong id="arrived-cars">0</strong></div>
         </div>
         <h2 class="legend-title">Leyenda</h2>
         <ul class="legend">

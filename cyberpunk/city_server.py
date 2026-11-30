@@ -8,7 +8,7 @@ from traffic_base.model import CityModel
 app = Flask(__name__)
 CORS(app, origins=["http://localhost:5174", "http://127.0.0.1:5174"])
 
-city_model = CityModel(8)
+city_model = CityModel(0)
 
 
 def get_state():
@@ -48,7 +48,10 @@ def get_state():
         "obstacles": obstacles,
         "destinations": destinations,
         "carsCreated": city_model.cars_created,
+        "carsArrived": city_model.cars_arrived,
         "carLimit": city_model.num_agents,
+        "running": city_model.running,
+        "stopReason": city_model.stop_reason,
     }
 
 
@@ -59,7 +62,8 @@ def state():
 
 @app.post("/step")
 def step():
-    city_model.step()
+    if city_model.running:
+        city_model.step()
     return jsonify(get_state())
 
 
@@ -68,12 +72,12 @@ def reset():
     global city_model
 
     try:
-        number_of_cars = int(request.json.get("cars", 8))
+        number_of_cars = int(request.json.get("cars", 0))
     except (AttributeError, TypeError, ValueError):
         return jsonify({"message": "The 'cars' value must be an integer."}), 400
 
-    if not 0 <= number_of_cars <= 50:
-        return jsonify({"message": "The car limit must be between 0 and 50."}), 400
+    if not 0 <= number_of_cars <= 500:
+        return jsonify({"message": "The car limit must be between 0 and 500 (0 = no limit)."}), 400
 
     city_model = CityModel(number_of_cars)
     return jsonify(get_state())
