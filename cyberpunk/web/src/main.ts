@@ -27,6 +27,14 @@ import zenitObj from "../../modelos3d/modelos/edificios/plaza_zenit.obj?raw";
 import zenitMtl from "../../modelos3d/modelos/edificios/plaza_zenit.mtl?raw";
 import zenitGlowObj from "../../modelos3d/modelos/edificios/plaza_zenit_glow.obj?raw";
 import zenitGlowMtl from "../../modelos3d/modelos/edificios/plaza_zenit_glow.mtl?raw";
+import semaforoObj from "../../modelos3d/modelos/semaforos/semaforo.obj?raw";
+import semaforoMtl from "../../modelos3d/modelos/semaforos/semaforo.mtl?raw";
+import semaforoGlowObj from "../../modelos3d/modelos/semaforos/semaforo_glow.obj?raw";
+import semaforoGlowMtl from "../../modelos3d/modelos/semaforos/semaforo_glow.mtl?raw";
+import semaforoRojoObj from "../../modelos3d/modelos/semaforos/semaforo_rojo_body.obj?raw";
+import semaforoRojoMtl from "../../modelos3d/modelos/semaforos/semaforo_rojo_body.mtl?raw";
+import semaforoVerdeObj from "../../modelos3d/modelos/semaforos/semaforo_verde_body.obj?raw";
+import semaforoVerdeMtl from "../../modelos3d/modelos/semaforos/semaforo_verde_body.mtl?raw";
 
 type Position = { x: number; y: number };
 type Car = Position & { id: string; direction: string };
@@ -107,13 +115,14 @@ if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
   throw new Error(gl.getProgramInfoLog(program) ?? "No se pudo enlazar el programa WebGL.");
 }
 
+// Unit cube from -1 to 1: 6 faces x 2 triangles x 3 vertices = 36 vertices.
 const vertices = new Float32Array([
-  -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, -1, 1, 1,
-  1, -1, -1, -1, -1, -1, -1, 1, -1, 1, -1, -1, -1, 1, -1, 1, 1, -1,
-  -1, 1, -1, -1, 1, 1, 1, 1, 1, -1, 1, -1, -1, 1, -1, 1, 1, 1, 1, 1, -1,
-  -1, -1, 1, -1, -1, -1, 1, -1, -1, -1, -1, 1, 1, -1, -1, 1, -1, 1,
-  1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, -1, 1,
-  -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, -1, -1, -1, 1, 1, -1, 1, -1,
+  -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, -1, 1, 1, // front (+z)
+  1, -1, -1, -1, -1, -1, -1, 1, -1, 1, -1, -1, -1, 1, -1, 1, 1, -1, // back (-z)
+  -1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, -1, -1, 1, -1, // top (+y)
+  -1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, -1, 1, -1, 1, -1, -1, 1, // bottom (-y)
+  1, -1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1, 1, 1, -1, 1, 1, 1, // right (+x)
+  -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, -1, -1, -1, 1, 1, -1, 1, -1, // left (-x)
 ]);
 
 const vertexBuffer = gl.createBuffer();
@@ -160,6 +169,10 @@ const meshes = {
     [loadMesh(colmenaObj, colmenaMtl), loadMesh(colmenaBodyObj, colmenaBodyMtl), loadMesh(colmenaGlowObj, colmenaGlowMtl)],
     [loadMesh(zenitObj, zenitMtl), loadMesh(zenitGlowObj, zenitGlowMtl)],
   ],
+  // Traffic light: fixed parts, plus one lens layer per color so each one can be turned on or off.
+  trafficLight: [loadMesh(semaforoObj, semaforoMtl), loadMesh(semaforoGlowObj, semaforoGlowMtl)],
+  redLens: loadMesh(semaforoRojoObj, semaforoRojoMtl),
+  greenLens: loadMesh(semaforoVerdeObj, semaforoVerdeMtl),
 };
 
 gl.enable(gl.DEPTH_TEST);
@@ -179,14 +192,19 @@ const animationDuration = 450;
 const colors = {
   ground: [0.035, 0.045, 0.075, 1],
   road: [0.12, 0.14, 0.19, 1],
+  sidewalk: [0.075, 0.085, 0.115, 1],
+  curb: [0.16, 0.62, 0.72, 1],
   buildingA: [0.38, 0.11, 0.48, 1],
   buildingB: [0.12, 0.27, 0.42, 1],
   destination: [1, 0.66, 0.18, 1],
   car: [0.12, 0.83, 0.94, 1],
-  pole: [0.42, 0.46, 0.57, 1],
   red: [1, 0.08, 0.22, 1],
   green: [0.12, 1, 0.52, 1],
-  lane: [0.2, 0.82, 0.91, 1],
+  redOff: [0.22, 0.03, 0.06, 1],
+  greenOff: [0.03, 0.2, 0.1, 1],
+  redPool: [0.3, 0.05, 0.1, 1],
+  greenPool: [0.06, 0.3, 0.17, 1],
+  lane: [0.13, 0.5, 0.58, 1],
 };
 
 function cellPosition(x: number, y: number): [number, number] {
@@ -252,13 +270,23 @@ function render(): void {
         const symbol = state.map[row][column];
         const [x, z] = cellPosition(column, state.height - row - 1);
         if (symbol === "#") {
+          // Sidewalk under the building, level with the top of the road.
+          drawCube(viewProjection, x, -0.11, z, 0.5, 0.09, 0.5, colors.sidewalk);
+          // Thin neon curb on every side that touches a street.
+          for (const [dRow, dColumn] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            const neighbor = state.map[row + dRow]?.[column + dColumn];
+            if (neighbor === undefined || neighbor === "#") continue;
+            const sx = dColumn !== 0 ? 0.012 : 0.5;
+            const sz = dRow !== 0 ? 0.012 : 0.5;
+            drawCube(viewProjection, x + dColumn * 0.488, -0.015, z + dRow * 0.488, sx, 0.006, sz, colors.curb);
+          }
           if (row === 3 && column === 4) {
-            const world = M4.translation(V3.create(x, -0.2, z));
+            const world = M4.translation(V3.create(x, -0.02, z));
             for (const mesh of meshes.tower) drawMesh(mesh, viewProjection, world, [1, 1, 1, 1]);
           } else {
             // Bloque Colmena repaints its "body" parts with this color.
             const shade = (row + column) % 2 === 0 ? colors.buildingA : colors.buildingB;
-            const world = M4.translation(V3.create(x, -0.2, z));
+            const world = M4.translation(V3.create(x, -0.02, z));
             for (const mesh of meshes.buildings[buildingVariant(row, column)]) {
               drawMesh(mesh, viewProjection, world, shade);
             }
@@ -268,9 +296,9 @@ function render(): void {
           if (symbol === "D") {
             drawCube(viewProjection, x, -0.025, z, 0.17, 0.035, 0.17, colors.destination);
           } else if (symbol === ">" || symbol === "<") {
-            drawCube(viewProjection, x, -0.015, z, 0.27, 0.018, 0.035, colors.lane);
+            drawCube(viewProjection, x, -0.03, z, 0.22, 0.006, 0.022, colors.lane);
           } else if (symbol === "^" || symbol === "v") {
-            drawCube(viewProjection, x, -0.015, z, 0.035, 0.018, 0.27, colors.lane);
+            drawCube(viewProjection, x, -0.03, z, 0.022, 0.006, 0.22, colors.lane);
           }
         }
       }
@@ -278,8 +306,12 @@ function render(): void {
 
     for (const light of state.trafficLights) {
       const [x, z] = cellPosition(light.x, light.y);
-      drawCube(viewProjection, x + 0.31, 0.42, z, 0.07, 0.52, 0.07, colors.pole);
-      drawCube(viewProjection, x + 0.31, 1.02, z, 0.17, 0.17, 0.17, light.green ? colors.green : colors.red);
+      // Colored square on the road, so the state can be seen even if a building hides the lamps.
+      drawCube(viewProjection, x, -0.035, z, 0.36, 0.004, 0.36, light.green ? colors.greenPool : colors.redPool);
+      const world = M4.translation(V3.create(x, -0.04, z));
+      for (const mesh of meshes.trafficLight) drawMesh(mesh, viewProjection, world, [1, 1, 1, 1]);
+      drawMesh(meshes.redLens, viewProjection, world, light.green ? colors.redOff : colors.red);
+      drawMesh(meshes.greenLens, viewProjection, world, light.green ? colors.green : colors.greenOff);
     }
 
     for (const car of state.cars) {
