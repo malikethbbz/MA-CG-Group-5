@@ -13,6 +13,20 @@ import wheelMtl from "../../modelos3d/modelos/vehiculos/wheel_standard.mtl?raw";
 import towerObj from "../../modelos3d/modelos/edificios/saka_tower.obj?raw";
 import towerMtl from "../../modelos3d/modelos/edificios/saka_tower.mtl?raw";
 import towerGlowObj from "../../modelos3d/modelos/edificios/saka_tower_glow.obj?raw";
+import nodoObj from "../../modelos3d/modelos/edificios/nodo_vertice.obj?raw";
+import nodoMtl from "../../modelos3d/modelos/edificios/nodo_vertice.mtl?raw";
+import nodoGlowObj from "../../modelos3d/modelos/edificios/nodo_vertice_glow.obj?raw";
+import nodoGlowMtl from "../../modelos3d/modelos/edificios/nodo_vertice_glow.mtl?raw";
+import colmenaObj from "../../modelos3d/modelos/edificios/bloque_colmena.obj?raw";
+import colmenaMtl from "../../modelos3d/modelos/edificios/bloque_colmena.mtl?raw";
+import colmenaBodyObj from "../../modelos3d/modelos/edificios/bloque_colmena_body.obj?raw";
+import colmenaBodyMtl from "../../modelos3d/modelos/edificios/bloque_colmena_body.mtl?raw";
+import colmenaGlowObj from "../../modelos3d/modelos/edificios/bloque_colmena_glow.obj?raw";
+import colmenaGlowMtl from "../../modelos3d/modelos/edificios/bloque_colmena_glow.mtl?raw";
+import zenitObj from "../../modelos3d/modelos/edificios/plaza_zenit.obj?raw";
+import zenitMtl from "../../modelos3d/modelos/edificios/plaza_zenit.mtl?raw";
+import zenitGlowObj from "../../modelos3d/modelos/edificios/plaza_zenit_glow.obj?raw";
+import zenitGlowMtl from "../../modelos3d/modelos/edificios/plaza_zenit_glow.mtl?raw";
 
 type Position = { x: number; y: number };
 type Car = Position & { id: string; direction: string };
@@ -140,6 +154,12 @@ const meshes = {
   taxi: [loadMesh(taxiObj, taxiMtl), loadMesh(taxiGlowObj, taxiMtl)],
   wheel: loadMesh(wheelObj, wheelMtl),
   tower: [loadMesh(towerObj, towerMtl), loadMesh(towerGlowObj, towerMtl)],
+  // Building variants: 0 = Nodo Vértice, 1 = Bloque Colmena, 2 = Plaza Zenit.
+  buildings: [
+    [loadMesh(nodoObj, nodoMtl), loadMesh(nodoGlowObj, nodoGlowMtl)],
+    [loadMesh(colmenaObj, colmenaMtl), loadMesh(colmenaBodyObj, colmenaBodyMtl), loadMesh(colmenaGlowObj, colmenaGlowMtl)],
+    [loadMesh(zenitObj, zenitMtl), loadMesh(zenitGlowObj, zenitGlowMtl)],
+  ],
 };
 
 gl.enable(gl.DEPTH_TEST);
@@ -172,6 +192,11 @@ const colors = {
 function cellPosition(x: number, y: number): [number, number] {
   if (!state) return [0, 0];
   return [x - (state.width - 1) / 2, (state.height - 1) / 2 - y];
+}
+
+// Same building for the same cell every time, without changing the map.
+function buildingVariant(row: number, column: number): number {
+  return (row + column) % 3;
 }
 
 function drawCube(viewProjection: Mat4, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number[]) {
@@ -231,9 +256,12 @@ function render(): void {
             const world = M4.translation(V3.create(x, -0.2, z));
             for (const mesh of meshes.tower) drawMesh(mesh, viewProjection, world, [1, 1, 1, 1]);
           } else {
+            // Bloque Colmena repaints its "body" parts with this color.
             const shade = (row + column) % 2 === 0 ? colors.buildingA : colors.buildingB;
-            drawCube(viewProjection, x, 0.72, z, 0.43, 0.92, 0.43, shade);
-            drawCube(viewProjection, x, 1.68, z, 0.13, 0.035, 0.13, colors.lane);
+            const world = M4.translation(V3.create(x, -0.2, z));
+            for (const mesh of meshes.buildings[buildingVariant(row, column)]) {
+              drawMesh(mesh, viewProjection, world, shade);
+            }
           }
         } else {
           drawCube(viewProjection, x, -0.12, z, 0.49, 0.08, 0.49, colors.road);
