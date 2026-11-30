@@ -81,19 +81,66 @@ const vertexShaderSource = `#version 300 es
 in vec3 a_position;
 in vec4 a_color;
 uniform mat4 u_worldViewProjection;
+uniform mat4 u_world;
 uniform vec4 u_color;
 out vec4 v_color;
+out vec3 v_worldPosition;
+out float v_glow;
 void main() {
+  vec4 worldPosition = u_world * vec4(a_position, 1.0);
   gl_Position = u_worldViewProjection * vec4(a_position, 1.0);
+  v_worldPosition = worldPosition.xyz;
   v_color = a_color.a < 0.5 ? u_color : vec4(a_color.rgb, 1.0);
+  v_glow = a_color.a > 1.5 ? 1.0 : 0.0;
 }`;
 
+const MAX_POINT_LIGHTS = 64;
 const fragmentShaderSource = `#version 300 es
 precision highp float;
+const int MAX_POINT_LIGHTS = ${MAX_POINT_LIGHTS};
 in vec4 v_color;
+in vec3 v_worldPosition;
+in float v_glow;
+uniform vec3 u_viewWorldPosition;
+uniform vec4 u_ambientLight;
+uniform vec3 u_lightWorldPosition;
+uniform vec4 u_diffuseLight;
+uniform vec4 u_specularLight;
+uniform float u_shininess;
+uniform int u_pointLightCount;
+uniform vec3 u_pointLightPositions[MAX_POINT_LIGHTS];
+uniform vec3 u_pointLightColors[MAX_POINT_LIGHTS];
+uniform float u_glow;
 out vec4 outColor;
+
+vec3 phong(vec3 normal, vec3 toView, vec3 toLight, vec3 diffuseLight, vec3 specularLight) {
+  float diffuse = max(dot(normal, toLight), 0.0);
+  float specular = 0.0;
+  if (diffuse > 0.0) {
+    specular = pow(max(dot(reflect(-toLight, normal), toView), 0.0), u_shininess);
+  }
+  return v_color.rgb * diffuseLight * diffuse + specularLight * specular * 0.35;
+}
+
 void main() {
-  outColor = v_color;
+  vec3 normal = normalize(cross(dFdx(v_worldPosition), dFdy(v_worldPosition)));
+  vec3 toView = normalize(u_viewWorldPosition - v_worldPosition);
+  if (dot(normal, toView) < 0.0) normal = -normal;
+
+  vec3 color = v_color.rgb * u_ambientLight.rgb;
+  color += phong(normal, toView, normalize(u_lightWorldPosition - v_worldPosition),
+                 u_diffuseLight.rgb, u_specularLight.rgb);
+
+  for (int i = 0; i < MAX_POINT_LIGHTS; i++) {
+    if (i >= u_pointLightCount) break;
+    vec3 offset = u_pointLightPositions[i] - v_worldPosition;
+    float attenuation = 1.0 / (1.0 + 2.5 * dot(offset, offset));
+    vec3 light = u_pointLightColors[i] * attenuation;
+    color += phong(normal, toView, normalize(offset), light, light);
+  }
+
+  vec3 lit = mix(color, v_color.rgb, v_glow);
+  outColor = vec4(lit + v_color.rgb * u_glow, v_color.a);
 }`;
 
 function compileShader(type: number, source: string): WebGLShader {
@@ -136,8 +183,23 @@ gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
 const positionAttribute = gl.getAttribLocation(program, "a_position");
 const colorAttribute = gl.getAttribLocation(program, "a_color");
 const matrixUniform = gl.getUniformLocation(program, "u_worldViewProjection");
+const worldUniform = gl.getUniformLocation(program, "u_world");
 const colorUniform = gl.getUniformLocation(program, "u_color");
-if (positionAttribute < 0 || colorAttribute < 0 || matrixUniform === null || colorUniform === null) {
+const glowUniform = gl.getUniformLocation(program, "u_glow");
+const lightUniforms = {
+  viewWorldPosition: gl.getUniformLocation(program, "u_viewWorldPosition"),
+  ambientLight: gl.getUniformLocation(program, "u_ambientLight"),
+  lightWorldPosition: gl.getUniformLocation(program, "u_lightWorldPosition"),
+  diffuseLight: gl.getUniformLocation(program, "u_diffuseLight"),
+  specularLight: gl.getUniformLocation(program, "u_specularLight"),
+  shininess: gl.getUniformLocation(program, "u_shininess"),
+  pointLightCount: gl.getUniformLocation(program, "u_pointLightCount"),
+  pointLightPositions: gl.getUniformLocation(program, "u_pointLightPositions"),
+  pointLightColors: gl.getUniformLocation(program, "u_pointLightColors"),
+};
+if (positionAttribute < 0 || colorAttribute < 0 || matrixUniform === null ||
+    worldUniform === null || colorUniform === null || glowUniform === null ||
+    Object.values(lightUniforms).some(location => location === null)) {
   throw new Error("No se encontraron atributos o uniformes requeridos en WebGL.");
 }
 
@@ -205,10 +267,19 @@ const colors = {
   green: [0.12, 1, 0.52, 1],
   redOff: [0.22, 0.03, 0.06, 1],
   greenOff: [0.03, 0.2, 0.1, 1],
-  redPool: [0.3, 0.05, 0.1, 1],
-  greenPool: [0.06, 0.3, 0.17, 1],
   lane: [0.13, 0.5, 0.58, 1],
 };
+
+const mainLight = {
+  position: [17.5, 35, 12.25],
+  ambient: [0.36, 0.38, 0.46, 1],
+  diffuse: [0.6, 0.63, 0.75, 1],
+  specular: [0.6, 0.63, 0.75, 1],
+};
+const TRAFFIC_LIGHT_HEIGHT = 1.0;
+const TRAFFIC_LIGHT_INTENSITY = 3.4;
+const redLight = [1, 0.08, 0.15].map(c => c * TRAFFIC_LIGHT_INTENSITY);
+const greenLight = [0.1, 1, 0.45].map(c => c * TRAFFIC_LIGHT_INTENSITY);
 
 function cellPosition(x: number, y: number): [number, number] {
   if (!state) return [0, 0];
@@ -229,7 +300,9 @@ function drawCube(viewProjection: Mat4, x: number, y: number, z: number, sx: num
   const world = M4.multiply(translation, scale);
   const worldViewProjection = M4.multiply(viewProjection, world);
   gl.uniformMatrix4fv(matrixUniform, false, worldViewProjection);
+  gl.uniformMatrix4fv(worldUniform, false, world);
   gl.uniform4fv(colorUniform, color);
+  gl.uniform1f(glowUniform, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
   gl.enableVertexAttribArray(positionAttribute);
   gl.vertexAttribPointer(positionAttribute, 3, gl.FLOAT, false, 0, 0);
@@ -238,9 +311,11 @@ function drawCube(viewProjection: Mat4, x: number, y: number, z: number, sx: num
   gl.drawArrays(gl.TRIANGLES, 0, 36);
 }
 
-function drawMesh(mesh: Mesh, viewProjection: Mat4, world: Mat4, color: number[]): void {
+function drawMesh(mesh: Mesh, viewProjection: Mat4, world: Mat4, color: number[], glow = 0): void {
   gl.uniformMatrix4fv(matrixUniform, false, M4.multiply(viewProjection, world));
+  gl.uniformMatrix4fv(worldUniform, false, world);
   gl.uniform4fv(colorUniform, color);
+  gl.uniform1f(glowUniform, glow);
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positions);
   gl.enableVertexAttribArray(positionAttribute);
   gl.vertexAttribPointer(positionAttribute, 3, gl.FLOAT, false, 0, 0);
@@ -269,6 +344,25 @@ function render(): void {
     const projection = M4.perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 250);
     const viewProjection = M4.multiply(projection, view);
     gl.useProgram(program);
+    gl.uniform3fv(lightUniforms.viewWorldPosition, eye);
+    gl.uniform4fv(lightUniforms.ambientLight, mainLight.ambient);
+    gl.uniform3fv(lightUniforms.lightWorldPosition, mainLight.position);
+    gl.uniform4fv(lightUniforms.diffuseLight, mainLight.diffuse);
+    gl.uniform4fv(lightUniforms.specularLight, mainLight.specular);
+    gl.uniform1f(lightUniforms.shininess, 24);
+    const pointLights = state.trafficLights.slice(0, MAX_POINT_LIGHTS);
+    const pointPositions: number[] = [];
+    const pointColors: number[] = [];
+    for (const light of pointLights) {
+      const [x, z] = cellPosition(light.x, light.y);
+      pointPositions.push(x, TRAFFIC_LIGHT_HEIGHT, z);
+      pointColors.push(...(light.green ? greenLight : redLight));
+    }
+    gl.uniform1i(lightUniforms.pointLightCount, pointLights.length);
+    if (pointLights.length > 0) {
+      gl.uniform3fv(lightUniforms.pointLightPositions, pointPositions);
+      gl.uniform3fv(lightUniforms.pointLightColors, pointColors);
+    }
     drawCube(viewProjection, 0, -0.28, 0, state.width / 2, 0.08, state.height / 2, colors.ground);
 
     for (let row = 0; row < state.height; row++) {
@@ -298,7 +392,7 @@ function render(): void {
             }
           }
         } else {
-          drawCube(viewProjection, x, -0.12, z, 0.49, 0.08, 0.49, colors.road);
+          drawCube(viewProjection, x, -0.12, z, 0.5, 0.08, 0.5, colors.road);
           if (symbol === "D") {
             drawCube(viewProjection, x, -0.025, z, 0.17, 0.035, 0.17, colors.destination);
           } else if (symbol === ">" || symbol === "<") {
@@ -312,12 +406,10 @@ function render(): void {
 
     for (const light of state.trafficLights) {
       const [x, z] = cellPosition(light.x, light.y);
-      // Colored square on the road, so the state can be seen even if a building hides the lamps.
-      drawCube(viewProjection, x, -0.035, z, 0.36, 0.004, 0.36, light.green ? colors.greenPool : colors.redPool);
       const world = M4.translation(V3.create(x, -0.04, z));
       for (const mesh of meshes.trafficLight) drawMesh(mesh, viewProjection, world, [1, 1, 1, 1]);
-      drawMesh(meshes.redLens, viewProjection, world, light.green ? colors.redOff : colors.red);
-      drawMesh(meshes.greenLens, viewProjection, world, light.green ? colors.green : colors.greenOff);
+      drawMesh(meshes.redLens, viewProjection, world, light.green ? colors.redOff : colors.red, light.green ? 0.08 : 0.75);
+      drawMesh(meshes.greenLens, viewProjection, world, light.green ? colors.green : colors.greenOff, light.green ? 0.75 : 0.08);
     }
 
     for (const car of state.cars) {
