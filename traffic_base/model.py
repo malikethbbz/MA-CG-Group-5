@@ -7,8 +7,12 @@ from mesa.discrete_space import OrthogonalMooreGrid
 
 from .agent import (
     Car,
+    DIAGONAL_COST,
+    DIAGONAL_OFFSETS,
     Destination,
     DIRECTION_OFFSETS,
+    MOVE_OFFSETS,
+    Monument,
     Obstacle,
     Road,
     SIDEWAYS_COST,
@@ -21,6 +25,15 @@ TRAFFIC_LIGHT_CLEARANCE_STEPS = 1
 TRAFFIC_LIGHT_CYCLE_STEPS = 2 * (
     TRAFFIC_LIGHT_GREEN_STEPS + TRAFFIC_LIGHT_CLEARANCE_STEPS
 )
+
+
+def move_cost(move, from_direction):
+    """Straight ahead is cheapest, then a diagonal, then sliding sideways a lane."""
+    if move == MOVE_OFFSETS[from_direction]:
+        return STRAIGHT_COST
+    if move in DIAGONAL_OFFSETS.values():
+        return DIAGONAL_COST
+    return SIDEWAYS_COST
 
 
 class CityModel(Model):
@@ -65,6 +78,7 @@ class CityModel(Model):
         self.stop_reason = None
         self.spawn_interval = spawn_interval
         self._last_destination = None
+        self.monuments = []
         self.grid = OrthogonalMooreGrid(
             [self.width, self.height], capacity=100, torus=False
         )
@@ -79,7 +93,7 @@ class CityModel(Model):
 
                 cell = self.grid[(column, self.height - row_index - 1)]
 
-                if symbol in ("v", "^", ">", "<"):
+                if symbol in ("v", "^", ">", "<", "7", "9", "1", "3"):
                     Road(self, cell, data_dictionary[symbol])
                 elif symbol in ("S", "s"):
                     for direction in special_roads[(row_index, column)]:
@@ -88,6 +102,9 @@ class CityModel(Model):
                     Obstacle(self, cell)
                 elif symbol == "D":
                     Destination(self, cell)
+                elif symbol == "A":
+                    Monument(self, cell)
+                    self.monuments.append(cell.coordinate)
                 else:
                     raise ValueError(
                         f"Unsupported map symbol {symbol!r} at row "
@@ -127,6 +144,8 @@ class CityModel(Model):
                     if point in self.intersections_by_cell:
                         raise ValueError(f"Overlapping intersections at {point}.")
                     self.intersections_by_cell[point] = crossing
+
+        self._reject_crossings_next_to_diagonals()
 
         self.traffic_light_groups = sorted(
             set(self.intersections_by_cell.values()), key=min
@@ -174,7 +193,9 @@ class CityModel(Model):
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
-        """Connect legal forward and sideways moves between neighboring road cells."""
+        """Connect legal forward and sideways moves between neighboring road cells.
+        Diagonal moves only go into or out of a diagonal road: that is how cars cut
+        the corners of the glorieta."""
         graph = nx.DiGraph()
 
         for cell in self.grid.all_cells.cells:
@@ -190,9 +211,14 @@ class CityModel(Model):
             )
 
         for point, data in graph.nodes(data=True):
-            for move in DIRECTION_OFFSETS.values():
+            for move in MOVE_OFFSETS.values():
                 neighbor = (point[0] + move[0], point[1] + move[1])
                 if neighbor not in graph:
+                    continue
+                if move in DIAGONAL_OFFSETS.values() and not (
+                    (data["directions"] | graph.nodes[neighbor]["directions"])
+                    & DIAGONAL_OFFSETS.keys()
+                ):
                     continue
                 legal_pairs = [
                     (from_direction, to_direction)
@@ -202,9 +228,7 @@ class CityModel(Model):
                 ]
                 if legal_pairs:
                     cost = min(
-                        STRAIGHT_COST
-                        if move == DIRECTION_OFFSETS[from_direction]
-                        else SIDEWAYS_COST
+                        move_cost(move, from_direction)
                         for from_direction, _ in legal_pairs
                     )
                     graph.add_edge(point, neighbor, weight=cost)
@@ -281,6 +305,26 @@ class CityModel(Model):
                         return True
                     break
         return False
+
+    def _reject_crossings_next_to_diagonals(self):
+        """Signalled crossings sort each entry as east-west or north-south, which
+        assumes a straight move, so a diagonal road (a glorieta corner) must not
+        touch one, not even at a corner."""
+        diagonal_roads = {
+            cell.coordinate
+            for cell in self.grid.all_cells.cells
+            if any(
+                isinstance(agent, Road) and agent.direction in DIAGONAL_OFFSETS
+                for agent in cell.agents
+            )
+        }
+        for x, y in self.intersections_by_cell:
+            for dx, dy in MOVE_OFFSETS.values():
+                if (x + dx, y + dy) in diagonal_roads:
+                    raise ValueError(
+                        f"Crossing cell {(x, y)} touches the diagonal road "
+                        f"{(x + dx, y + dy)}."
+                    )
 
     @staticmethod
     def _infer_special_roads(map_rows, data_dictionary):

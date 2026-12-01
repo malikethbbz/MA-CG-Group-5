@@ -8,15 +8,24 @@ DIRECTION_OFFSETS = {
     "Up": (0, 1),
     "Down": (0, -1),
 }
+# Diagonal roads, only on the corners of the glorieta island
+DIAGONAL_OFFSETS = {
+    "UpLeft": (-1, 1),
+    "UpRight": (1, 1),
+    "DownLeft": (-1, -1),
+    "DownRight": (1, -1),
+}
+MOVE_OFFSETS = {**DIRECTION_OFFSETS, **DIAGONAL_OFFSETS}
 
 STRAIGHT_COST = 1
+DIAGONAL_COST = 2 ** 0.5
 SIDEWAYS_COST = 1.5
 
 
 def is_legal_move(move, from_direction, to_direction):
     """Reject moves against either road direction or into the opposite lane."""
-    from_x, from_y = DIRECTION_OFFSETS[from_direction]
-    to_x, to_y = DIRECTION_OFFSETS[to_direction]
+    from_x, from_y = MOVE_OFFSETS[from_direction]
+    to_x, to_y = MOVE_OFFSETS[to_direction]
     if move[0] * from_x + move[1] * from_y < 0:
         return False
     if move[0] * to_x + move[1] * to_y < 0:
@@ -43,7 +52,7 @@ class Car(CellAgent):
         dx = route[1][0] - route[0][0]
         dy = route[1][1] - route[0][1]
         self.direction = next(
-            direction for direction, offset in DIRECTION_OFFSETS.items()
+            direction for direction, offset in MOVE_OFFSETS.items()
             if offset == (dx, dy)
         )
 
@@ -75,7 +84,7 @@ class Car(CellAgent):
         x, y = self.cell.coordinate
         offset = (next_position[0] - x, next_position[1] - y)
         self.direction = next(
-            direction for direction, movement in DIRECTION_OFFSETS.items()
+            direction for direction, movement in MOVE_OFFSETS.items()
             if movement == offset
         )
         self.cell = self.model.grid[next_position]
@@ -146,6 +155,14 @@ class Destination(FixedAgent):
 
 class Obstacle(FixedAgent):
     """Building or other obstacle placed on the city grid."""
+
+    def __init__(self, model, cell):
+        super().__init__(model)
+        self.cell = cell
+
+
+class Monument(FixedAgent):
+    """A landmark in the middle of the glorieta, like Mexico City's Angel of Independence."""
 
     def __init__(self, model, cell):
         super().__init__(model)

@@ -39,13 +39,15 @@ export function createCarRoutes(cars: RouteCar[], width: number, height: number)
       const end = car.route[i + 1];
       const dx = end.x - start.x;
       const dz = start.y - end.y;
-      if (Math.abs(dx) + Math.abs(dz) !== 1) {
+      // Diagonal steps only happen on the corners of the glorieta
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== 1) {
         throw new Error(`La ruta del carro ${car.id} contiene celdas no consecutivas.`);
       }
       const x = start.x - (width - 1) / 2 + offsetX;
       const z = (height - 1) / 2 - start.y + offsetZ;
-      const px = -dz * 0.025;
-      const pz = dx * 0.025;
+      const length = Math.hypot(dx, dz);
+      const px = -dz * 0.025 / length;
+      const pz = dx * 0.025 / length;
       for (const [along, side] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) {
         vertex(x + dx * along + px * side, z + dz * along + pz * side, -0.025, color);
       }

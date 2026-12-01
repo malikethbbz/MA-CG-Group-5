@@ -105,17 +105,37 @@ La biblioteca de matrices procede de TC2008B y su licencia está incluida en
 `web/LICENSE-TC2008B`. El proyecto no necesita una copia separada de TC2008B
 para ejecutar la vista.
 
+## Glorieta
+
+Una manzana cerca del centro, al otro lado de la calle de la torre Saka, es una
+glorieta en forma de diamante con un monumento al estilo del Ángel de la
+Independencia. En el mapa, `A` es el
+monumento y `1` `7` `3` `9` son calles diagonales en las esquinas de la isla
+(`DownLeft`, `UpLeft`, `DownRight`, `UpRight` en `mapDictionary.json`). Los
+carros rodean la isla en un solo sentido por dos carriles y cortan sus
+esquinas en diagonal; el grafo solo permite movimientos diagonales que entran
+o salen de una de esas calles. La vista (`web/src/glorieta.ts`) encuentra la
+isla a partir de `A` y dibuja su piso, el diamante, una línea punteada, una
+flecha por lado con el sentido de giro y el monumento. Los cruces con semáforo
+clasifican cada entrada como norte-sur o este-oeste suponiendo un movimiento
+recto, así que el modelo rechaza un mapa con un cruce junto a una calle
+diagonal, aunque solo la toque en una esquina.
+
 ## Grafo de calles
 
 `city_files/2026_cyberpunk.txt` conserva la distribución oficial de
 `TC2008B/BaseProject/TrafficBackend/city_files/2025_base.txt`: 36 columnas por
-35 filas, sin alterar sus símbolos.
+35 filas. Solo cambian las líneas 14 a 16 del archivo: la manzana de la
+glorieta, que se ensancha al mover dos columnas a la derecha la calle `^^` de
+su lado este.
 
 `CityModel.road_graph` es un grafo dirigido. Una conexión debe respetar el
 sentido de la calle de origen y el de destino; se permiten los cambios laterales
 que no cruzan contra el flujo ni entran al carril opuesto. Seguir recto cuesta
-1 y cambiar lateralmente 1.5, por lo que las rutas de menor costo aprovechan
-distintas calles interiores sin dar preferencia a rodear todo el perímetro.
+1 (también salir de una esquina de la glorieta en su propia diagonal), entrar
+en diagonal a una esquina √2 y cambiar lateralmente 1.5, por lo que las rutas
+de menor costo aprovechan distintas calles interiores sin dar preferencia a
+rodear todo el perímetro.
 
 Como el mapa de texto solo permite un carácter por celda, las direcciones de
 las celdas `S/s` se infieren de las flechas vecinas y se usan únicamente para
