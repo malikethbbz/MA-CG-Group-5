@@ -3,8 +3,10 @@ import { ObjLoader, type ObjArrays } from "../../modelos3d/codigo/obj_loader.ts"
 import { findCrosswalks } from "./crosswalks.ts";
 import { createCyberStreets } from "./cyber-streets.ts";
 import { fillMissingNormals } from "./normals.ts";
+import { cubeNormals, cubeVertices } from "./cube.ts";
 import { vertexShaderSource, fragmentShaderSource } from "./phong-shaders.ts";
 import { createCarRoutes, routeStyle } from "./car-routes.ts";
+import { findGlorieta, glorietaBoxes, type GlorietaArea, type GlorietaBox } from "./glorieta.ts";
 import intersectionDirections from "../../city_files/intersections.json";
 import models from "../../modelos3d/modelos/modelos.json";
 import voltaroObj from "../../modelos3d/modelos/vehiculos/car_voltaro.obj?raw";
@@ -116,26 +118,13 @@ if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
   throw new Error(gl.getProgramInfoLog(program) ?? "No se pudo enlazar el programa WebGL.");
 }
 
-const vertices = new Float32Array([
-  -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, -1, 1, 1,
-  1, -1, -1, -1, -1, -1, -1, 1, -1, 1, -1, -1, -1, 1, -1, 1, 1, -1,
-  -1, 1, -1, -1, 1, 1, 1, 1, 1, -1, 1, -1, -1, 1, -1, 1, 1, 1, 1, 1, -1,
-  -1, -1, 1, -1, -1, -1, 1, -1, -1, -1, -1, 1, 1, -1, -1, 1, -1, 1,
-  1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, -1, 1, 1, 1, 1, -1, 1,
-  -1, -1, -1, -1, -1, 1, -1, 1, 1, -1, -1, -1, -1, 1, 1, -1, 1, -1,
-]);
-
 const vertexBuffer = gl.createBuffer();
 if (!vertexBuffer) throw new Error("No se pudo crear el buffer de geometría.");
 gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cubeVertices), gl.STATIC_DRAW);
 
 const cubeNormalBuffer = gl.createBuffer();
 if (!cubeNormalBuffer) throw new Error("No se pudo crear el buffer de normales.");
-const cubeNormals = [
-  [0, 0, 1], [0, 0, -1], [0, 1, 0],
-  [0, -1, 0], [1, 0, 0], [-1, 0, 0],
-].flatMap(normal => Array(6).fill(normal).flat());
 gl.bindBuffer(gl.ARRAY_BUFFER, cubeNormalBuffer);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cubeNormals), gl.STATIC_DRAW);
 
@@ -205,6 +194,8 @@ let sidewalk: Mesh | null = null;
 let streets: Mesh | null = null;
 let carRoutes: Mesh | null = null;
 let roadLayout = findCrosswalks([], []);
+let glorieta: GlorietaArea | null = null;
+let glorietaPieces: GlorietaBox[] = [];
 
 async function fetchAsset(name: string): Promise<Response> {
   const response = await fetch(`${api}/city-assets/${name}`);
@@ -303,6 +294,12 @@ const colors = {
   signalGreen: [0.05, 1, 0.36, 1],
 };
 
+// Mesa's (dx, dy) for each direction a car can face; the diagonals are the glorieta's corners
+const carHeadings: Record<string, [number, number]> = {
+  Right: [1, 0], Left: [-1, 0], Up: [0, 1], Down: [0, -1],
+  UpLeft: [-1, 1], UpRight: [1, 1], DownLeft: [-1, -1], DownRight: [1, -1],
+};
+
 function cellPosition(x: number, y: number): [number, number] {
   if (!state) return [0, 0];
   return [x - (state.width - 1) / 2, (state.height - 1) / 2 - y];
@@ -317,13 +314,15 @@ function resetCamera(width: number, height: number): void {
 }
 
 function drawCube(viewProjection: Mat4, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number[], emissive = false) {
-  const scale = M4.scale(V3.create(sx, sy, sz));
-  const translation = M4.translation(V3.create(x, y, z));
-  const world = M4.multiply(translation, scale);
-  const worldViewProjection = M4.multiply(viewProjection, world);
-  gl.uniformMatrix4fv(matrixUniform, false, worldViewProjection);
+  const world = M4.multiply(M4.translation(V3.create(x, y, z)), M4.scale(V3.create(sx, sy, sz)));
+  drawBox(viewProjection, { world, color, emissive });
+}
+
+// A cube of the shared ±1 vertex buffer placed by a full world matrix
+function drawBox(viewProjection: Mat4, { world, color, emissive }: GlorietaBox): void {
+  gl.uniformMatrix4fv(matrixUniform, false, M4.multiply(viewProjection, world));
   gl.uniformMatrix4fv(worldUniform, false, world);
-  gl.uniformMatrix4fv(normalMatrixUniform, false, M4.scale(V3.create(1 / sx, 1 / sy, 1 / sz)));
+  gl.uniformMatrix4fv(normalMatrixUniform, false, M4.transpose(M4.inverse(world)));
   gl.uniform1i(emissiveUniform, emissive ? 1 : 0);
   gl.uniform4fv(colorUniform, color);
   gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
@@ -400,11 +399,14 @@ function render(): void {
     gl.uniform3fv(viewPositionUniform, eye);
     drawCube(viewProjection, 0, -0.28, 0, state.width / 2, 0.08, state.height / 2, colors.ground);
     if (streets) drawMesh(streets, viewProjection, M4.identity(), [1, 1, 1, 1]);
+    for (const piece of glorietaPieces) drawBox(viewProjection, piece);
     if (carRoutes) drawMesh(carRoutes, viewProjection, M4.identity(), [1, 1, 1, 1]);
     for (let row = 0; row < state.height; row++) {
       for (let column = 0; column < state.width; column++) {
         const symbol = state.map[row][column];
         const [x, z] = cellPosition(column, state.height - row - 1);
+        // The glorieta's island is a plaza, not buildings
+        if (glorieta?.island.has(`${row},${column}`)) continue;
         if (symbol === "#") {
           const buildingBase = -0.0038;
           drawCube(viewProjection, x, -0.104, z, 0.5, 0.096, 0.5, colors.sidewalk);
@@ -470,9 +472,10 @@ function render(): void {
       drawCube(viewProjection, markerX, 0.48, markerZ, 0.02, 0.52, 0.02, style.color, true);
       drawCube(viewProjection, markerX, 1.06, markerZ, 0.09, 0.09, 0.09, style.color, true);
       drawCube(viewProjection, x, 0.36, z, 0.065, 0.045, 0.065, style.color, true);
-      const angles: Record<string, number> = { Right: Math.PI / 2, Left: -Math.PI / 2, Up: Math.PI, Down: 0 };
-      const rotation = angles[car.direction];
-      if (rotation === undefined) throw new Error(`Dirección de carro desconocida: ${car.direction}`);
+      const heading = carHeadings[car.direction];
+      if (heading === undefined) throw new Error(`Dirección de carro desconocida: ${car.direction}`);
+      // The car models face +z; Mesa's y grows the other way from the scene's z
+      const rotation = Math.atan2(heading[0], -heading[1]);
       const world = M4.multiply(M4.translation(V3.create(x, -0.035, z)), M4.rotationY(rotation));
       const isTaxi = Number(car.id) % 2 === 0;
       const carMeshes = isTaxi ? meshes.taxi : meshes.voltaro;
@@ -498,6 +501,8 @@ function showState(nextState: CityState): void {
       throw new Error("La torre necesita cuatro celdas de edificio en su sitio.");
     }
     roadLayout = findCrosswalks(nextState.map, intersectionDirections);
+    glorieta = findGlorieta(nextState.map);
+    glorietaPieces = glorieta ? glorietaBoxes(glorieta) : [];
     const geometry = createCyberStreets(nextState.map, roadLayout.crossings, roadLayout.intersections);
     if (streets) {
       gl.deleteBuffer(streets.positions);

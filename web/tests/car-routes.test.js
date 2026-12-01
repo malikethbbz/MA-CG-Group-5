@@ -22,3 +22,11 @@ test("distingue carros y rechaza rutas con saltos", () => {
   assert.throws(() => createCarRoutes([{ id: "1", route: [{ x: 0, y: 0 }, { x: 2, y: 0 }] }], 4, 4), /no consecutivas/);
   assert.equal(createCarRoutes([], 4, 4).a_position.data.length, 0);
 });
+
+test("dibuja los tramos diagonales de las esquinas de la glorieta con el mismo ancho", () => {
+  const straight = createCarRoutes([{ id: "1", route: [{ x: 1, y: 1 }, { x: 2, y: 1 }] }], 4, 4);
+  const diagonal = createCarRoutes([{ id: "1", route: [{ x: 1, y: 1 }, { x: 2, y: 2 }] }], 4, 4);
+  assert.equal(diagonal.a_position.data.length, straight.a_position.data.length);
+  const shaftWidth = mesh => Math.hypot(mesh[0] - mesh[15], mesh[2] - mesh[17]);
+  assert.ok(Math.abs(shaftWidth(diagonal.a_position.data) - shaftWidth(straight.a_position.data)) < 1e-9);
+});

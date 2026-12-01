@@ -4,8 +4,10 @@ import networkx as nx
 
 from traffic_base.agent import (
     Car,
+    DIAGONAL_COST,
+    DIAGONAL_OFFSETS,
     Destination,
-    DIRECTION_OFFSETS,
+    MOVE_OFFSETS,
     Road,
     SIDEWAYS_COST,
     STRAIGHT_COST,
@@ -53,7 +55,9 @@ class RouteTests(unittest.TestCase):
             self.assertTrue(legal_pairs, (first, second))
             expected_cost = min(
                 STRAIGHT_COST
-                if move == DIRECTION_OFFSETS[from_direction]
+                if move == MOVE_OFFSETS[from_direction]
+                else DIAGONAL_COST
+                if move in DIAGONAL_OFFSETS.values()
                 else SIDEWAYS_COST
                 for from_direction, _ in legal_pairs
             )
