@@ -234,9 +234,8 @@ button:disabled {
 .road { background: #363b4d; }
 .building { background: #b945d6; }
 .car { background: #46deef; }
-.red { background: #ff3b64; }
-.green { background: #35efae; }
 .destination { background: #ffc857; }
+.traffic-light { background: linear-gradient(90deg, #ff4657 0 45%, #46ef9b 55%); }
 
 .note {
   margin: 22px 0 0;

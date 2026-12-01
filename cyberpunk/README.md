@@ -1,7 +1,7 @@
 # Cyberpunk City
 
-Vista preliminar WebGL conectada al modelo de tráfico de Mesa, con un mapa de
-24 por 24 celdas.
+Vista WebGL conectada al modelo de tráfico de Mesa, con el mapa oficial de
+36 por 35 celdas de TC2008B.
 
 ## Ejecutar
 
@@ -44,27 +44,31 @@ las coordenadas del destino en Mesa. Las flechas muestran el recorrido
 restante y se actualizan cuando el carro avanza o cambia de ruta.
 
 El panel cuenta los carros que llegaron y acumula los pasos de espera por
-tráfico o por semáforos de todos los carros, incluidos los que siguen activos.
-También cuenta cuántas de esas esperas ocurrieron dentro de un cruce.
+tráfico de todos los carros, incluidos los que siguen activos. También cuenta
+cuántas de esas esperas ocurrieron dentro de un cruce.
 El viaje promedio cuenta las activaciones desde que aparece el carro hasta que
 llega, incluyendo esperas; solo considera los carros que ya llegaron. Las
 métricas se reinician al reiniciar la simulación.
 
-Al alcanzar el límite de carros, o si ambos puntos de inicio están ocupados al
-intentar añadir uno, la simulación deja de agregar vehículos. Los carros que
-siguen activos continúan hasta llegar a sus destinos y entonces la simulación
-se detiene. Si se configura el límite en cero, comienza detenida. Si los carros
-quedan bloqueados indefinidamente, no se puede garantizar que termine sola;
-puedes usar **Reiniciar**.
-
-Esta decisión deja terminar los viajes tras cerrar la generación; si la materia
-exige detener todo inmediatamente cuando no se puede añadir un carro, hay que
-confirmar esa interpretación antes de entregar.
+Por defecto, cada 10 pasos el modelo intenta agregar un carro desde cada una
+de las cuatro esquinas del mapa. El intervalo se configura en **Pasos entre
+generaciones** y se aplica al reiniciar; con `1`, se intenta generar en cada
+paso. Una esquina ocupada se omite; las demás pueden recibir un carro en ese
+mismo paso. Si las cuatro esquinas están ocupadas temporalmente, se vuelve a
+intentar en el siguiente intervalo. Al alcanzar el límite, la simulación deja
+de generar vehículos y permite que los activos lleguen a su destino. El límite
+admite hasta 500 carros; con cero, es ilimitado. Después de cerrar la
+generación, la simulación se detiene cuando todos los carros llegan. Si los
+carros quedan bloqueados indefinidamente, no se puede garantizar que termine
+sola; puedes usar **Reiniciar**.
 
 La vista usa los modelos Voltaro, Metro Cab y Saka Tower de `modelos3d`, con
-ruedas que giran durante el movimiento. La torre está en el centro, sobre cuatro
-celdas de obstáculo, rodeada por calles transitables. Los destinos usan
-geometría sencilla de WebGL. La patrulla, el
+ruedas que giran durante el movimiento. También incluye los edificios Nodo
+Vértice, Bloque Colmena y Plaza Zenit, con sus capas de cuerpo y brillo. Se
+alternan con los edificios del paquete local cuando está disponible; si falta,
+se conservan los modelos nuevos y el fallback sencillo. La torre está cerca del
+centro, sobre cuatro celdas de edificio del mapa, sin bloquear calles. Los
+destinos usan geometría sencilla de WebGL. La patrulla, el
 Rapier y la ambulancia aún no tienen agentes correspondientes.
 
 Para mostrar los edificios adicionales, descomprime el paquete OBJ adquirido
@@ -76,23 +80,21 @@ permanecen los edificios sencillos.
 La carpeta del paquete está excluida de Git: revisa la licencia antes de
 compartir sus archivos. Las texturas se iluminan en la escena; no hay efecto de halo o bloom.
 
-Las calles y los semáforos son geometría propia creada en WebGL: asfalto liso,
-marcas discretas y un cabezal compacto por semáforo. Las lentes muestran rojo o
-verde según el estado de Mesa. Cada cabezal está sobre el carril controlado;
-una línea y una flecha de su mismo color marcan la entrada y el sentido que
-controla. Si una celda recibe carros desde varios sentidos, se muestra un
-indicador por entrada, todos con el mismo estado de Mesa. Hay semáforos en
-accesos horizontales y verticales. Los cuatro cruces centrales alternan ocho
-pasos en verde por sentido, con dos pasos en rojo para ambos entre fases;
-los semáforos originales fuera de esos grupos conservan su propio ciclo.
-Sus colores no
-iluminan todavía la escena. Los
-pasos peatonales se colocan en parejas junto a los cruces, sin alterar el tráfico.
+Los cruces peatonales se colocan en pares junto a siete intersecciones
+señaladas en `city_files/intersections.json`. Cada semáforo alterna 10 pasos
+verdes para el eje norte-sur, un paso de todo-rojo, 10 pasos para el eje
+este-oeste y otro paso de todo-rojo cuando ambos ejes tienen entradas legales.
+Los cruces con un solo eje de entrada mantienen ese eje en verde. Las fases de
+los cruces con ambos ejes se desfasan para evitar que todos cambien al mismo
+tiempo. Los carros esperan la luz verde antes de entrar, pero pueden despejar
+el cruce si la fase cambia mientras están dentro. La vista muestra luces 3D
+emisivas y registra sus pasos de espera por separado del tráfico. Las marcas
+`S` y `s` del mapa oficial se conservan como celdas de calle direccionales; no
+crean agentes ni reglas de tráfico.
 
 La vista usa iluminación Phong con luz ambiental, una luz direccional y
-reflejo especular, basada en los ejemplos de iluminación de TC2008B. Las
-lentes de los semáforos y los materiales emisivos conservan su color para
-que sigan visibles; no proyectan luz sobre otros objetos.
+reflejo especular, basada en los ejemplos de iluminación de TC2008B. Los
+materiales emisivos conservan su color; no proyectan luz sobre otros objetos.
 
 La textura del piso bajo los edificios proviene del paquete OBJ PSX Cyberpunk
 Neon City en `modelos3d/psx_cyberpunk_neon_city_obj`, dentro de `Textures`.
@@ -105,45 +107,39 @@ para ejecutar la vista.
 
 ## Grafo de calles
 
-El mapa cyberpunk es de 24 × 24. Usa los mismos símbolos y diccionario que
-`2025_base.txt` de TC2008B, pero no conserva su distribución de 36 × 35.
-La consigna pide usar el mapa proporcionado: falta confirmar cuál corresponde
-a esta entrega y si se permite modificar su distribución.
+`city_files/2026_cyberpunk.txt` conserva la distribución oficial de
+`TC2008B/BaseProject/TrafficBackend/city_files/2025_base.txt`: 36 columnas por
+35 filas, sin alterar sus símbolos.
 
-`CityModel.road_graph` es un grafo dirigido de las calles reconocidas por el
-modelo. Una conexión solo existe cuando ambas celdas permiten avanzar en ese
-sentido. Una celda con varias direcciones permite cambiar de calle; los destinos
-permiten el paso, excepto cuando son el destino asignado al carro.
+`CityModel.road_graph` es un grafo dirigido. Una conexión debe respetar el
+sentido de la calle de origen y el de destino; se permiten los cambios laterales
+que no cruzan contra el flujo ni entran al carril opuesto. Seguir recto cuesta
+1 y cambiar lateralmente 1.5, por lo que las rutas de menor costo aprovechan
+distintas calles interiores sin dar preferencia a rodear todo el perímetro.
 
-Como el mapa de texto solo permite un carácter por celda, las direcciones
-verticales que también atraviesan los cruces centrales se indican en
-`city_files/intersections.json`. Las coordenadas usan el sistema `(x, y)` de
-Mesa. El modelo añade esas direcciones a las calles correspondientes antes de
-construir el grafo, sin modificar los símbolos del mapa.
+Como el mapa de texto solo permite un carácter por celda, las direcciones de
+las celdas `S/s` se infieren de las flechas vecinas y se usan únicamente para
+conservar las calles. Las coordenadas de `city_files/intersections.json` usan el
+sistema `(x, y)` de Mesa; señalan siete cruces para reservar el paso y dibujar
+cruces peatonales, sin cambiar el sentido indicado en el mapa.
 
-`city_files/traffic_light_groups.json` indica los accesos de los cuatro cruces
-coordinados. Sus semáforos se actualizan antes de mover los carros, sin modificar
-las direcciones del grafo. El intervalo en rojo ayuda a despejar el cruce.
-
-Alrededor de la torre central hay un circuito de sentido único conectado al
-grafo de calles, con un destino junto a la torre para que los carros puedan
-usarlo. Sus cruces y giros también se indican en `intersections.json`.
-
-`model.find_route(inicio, destino)` devuelve una ruta más corta en coordenadas
-Mesa `(x, y)`. Si no existe, NetworkX reporta `NetworkXNoPath`. Al aparecer, cada
-carro recibe un destino alcanzable y sigue una ruta más corta; espera si la
-siguiente celda está ocupada o tiene un semáforo en rojo. Antes de entrar a un
-cruce de cuatro celdas, comprueba que esté libre y que su ruta hasta la salida
-esté despejada; mientras lo atraviesa, reserva esa salida para poder dejarlo
-libre. También espera si un semáforo independiente en la salida está en rojo o
-está por cambiar. Si otro carro lo bloquea durante tres pasos consecutivos,
+`model.find_route(inicio, destino)` devuelve una ruta de menor costo en
+coordenadas Mesa `(x, y)`. Si no existe, NetworkX reporta `NetworkXNoPath`. Al
+aparecer, cada carro recibe un destino alcanzable y sigue una ruta de menor
+costo; espera si la siguiente celda está ocupada. Antes de entrar a un
+cruce de cuatro celdas señalado, comprueba que esté libre y que su ruta hasta la
+salida esté despejada; mientras lo atraviesa, reserva esa salida para poder
+dejarlo libre. Si otro carro lo bloquea durante tres pasos consecutivos,
 busca una ruta alternativa que evite las celdas ocupadas. Si no existe, sigue
-esperando y vuelve a intentar. Los semáforos se respetan también en la ruta
-nueva. Desaparece solo al llegar a su
+esperando y vuelve a intentar. Desaparece solo al llegar a su
 destino. Cada carro nuevo recibe al azar un destino diferente al del carro
-anterior.
-Los puntos de inicio están en `(0, 22)` y `(23, 1)`. Cada uno puede alcanzar
-los ocho destinos del mapa. Este mecanismo no garantiza eliminar toda congestión.
+anterior. Los carros salen de las cuatro esquinas `(0, 0)`, `(0, 34)`,
+`(35, 0)` y `(35, 34)`. Los cambios de carril legales conectan destinos
+interiores y perimetrales; más de un tercio de las rutas de menor costo desde
+las cuatro entradas atraviesa el centro del mapa. Para respetar el mapa,
+cada `D` representa el destino fuera de la calle: el carro llega a una celda de
+calle adyacente y se retira. Este mecanismo no garantiza eliminar toda
+congestión.
 
 Para comprobar las rutas:
 
@@ -160,12 +156,12 @@ celda:
 
 La comparación usa 10 semillas y 20 carros por simulación. Solo incluye pares
 que terminan con los mismos inicios y destinos; muestra esperas dentro de
-cruces, esperas por tráfico y semáforos, duración media de los viajes y pasos
-totales. Ambos casos conservan los mismos semáforos y recálculo de rutas.
+cruces, esperas por tráfico, duración media de los viajes y pasos totales.
+Ambos casos conservan el mismo mapa y recálculo de rutas.
 Es una prueba de este escenario, no una garantía de mejora en todos los casos.
 
 Para comprobar la lectura de modelos:
 
 ```powershell
-node --test web\tests\obj-loader.test.js web\tests\crosswalks.test.js web\tests\traffic-light-mesh.test.js web\tests\cyber-streets.test.js web\tests\normals.test.js web\tests\car-routes.test.js
+node --test web\tests\obj-loader.test.js web\tests\crosswalks.test.js web\tests\cyber-streets.test.js web\tests\normals.test.js web\tests\car-routes.test.js
 ```

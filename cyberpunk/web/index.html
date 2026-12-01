@@ -25,8 +25,12 @@
       </section>
       <aside>
         <h2>Simulación</h2>
-        <label for="car-count">Cantidad de carros</label>
-        <input id="car-count" type="number" min="0" max="50" value="8" />
+        <label for="car-count">Límite de carros</label>
+        <input id="car-count" type="number" min="0" max="500" value="8" />
+        <p class="route-help interval-help">8 es el valor inicial; máximo 500, o 0 para sin límite. Se aplica al reiniciar.</p>
+        <label for="spawn-interval">Pasos entre generaciones</label>
+        <input id="spawn-interval" type="number" min="1" step="1" value="10" required />
+        <p class="route-help interval-help">1 = generar en cada paso. Se aplica al reiniciar.</p>
         <div class="buttons">
           <button id="play-button" class="primary">Iniciar</button>
           <button id="step-button">Un paso</button>
@@ -39,8 +43,8 @@
           <div><span>Carros creados</span><strong id="created-cars">0 / 8</strong></div>
           <div><span>Carros que llegaron</span><strong id="arrived-cars">0</strong></div>
           <div><span>Espera por tráfico</span><strong id="traffic-wait">0</strong></div>
-          <div><span>Espera por semáforos</span><strong id="signal-wait">0</strong></div>
           <div><span>Espera dentro de cruces</span><strong id="intersection-wait">0</strong></div>
+          <div><span>Espera por semáforo</span><strong id="signal-wait">0</strong></div>
           <div><span>Viaje promedio</span><strong id="average-trip">—</strong></div>
         </div>
         <p class="route-help metrics-help">Esperas acumuladas y promedio de viaje en pasos de carro.</p>
@@ -52,11 +56,9 @@
           <li><i class="swatch road"></i>Calles</li>
           <li><i class="swatch building"></i>Edificios</li>
           <li><i class="swatch car"></i>Carros</li>
-          <li><i class="swatch red"></i>Semáforo rojo: detenerse</li>
-          <li><i class="swatch green"></i>Semáforo verde: avanzar</li>
           <li><i class="swatch destination"></i>Destinos disponibles</li>
+          <li><i class="swatch traffic-light"></i>Semáforos</li>
         </ul>
-        <p class="note">La línea y flecha de cada semáforo indican el carril y sentido que controla.</p>
         <p id="asset-message" class="error" role="status"></p>
         <p id="error-message" class="error" role="alert"></p>
       </aside>

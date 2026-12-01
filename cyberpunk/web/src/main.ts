@@ -1,9 +1,7 @@
 import { M4, V3, type Mat4 } from "./libs/3d-lib.ts";
 import { ObjLoader, type ObjArrays } from "../../modelos3d/codigo/obj_loader.ts";
-import { signalColors } from "./signal-colors.ts";
 import { findCrosswalks } from "./crosswalks.ts";
 import { createCyberStreets } from "./cyber-streets.ts";
-import { trafficLightLayout, type TrafficDirection } from "./traffic-light-mesh.ts";
 import { fillMissingNormals } from "./normals.ts";
 import { vertexShaderSource, fragmentShaderSource } from "./phong-shaders.ts";
 import { createCarRoutes, routeStyle } from "./car-routes.ts";
@@ -18,27 +16,42 @@ import taxiMtl from "../../modelos3d/modelos/vehiculos/car_metro_cab.mtl?raw";
 import taxiGlowObj from "../../modelos3d/modelos/vehiculos/car_metro_cab_glow.obj?raw";
 import wheelObj from "../../modelos3d/modelos/vehiculos/wheel_standard.obj?raw";
 import wheelMtl from "../../modelos3d/modelos/vehiculos/wheel_standard.mtl?raw";
+import nodoVerticeObj from "../../modelos3d/modelos/edificios/nodo_vertice.obj?raw";
+import nodoVerticeMtl from "../../modelos3d/modelos/edificios/nodo_vertice.mtl?raw";
+import nodoVerticeGlowObj from "../../modelos3d/modelos/edificios/nodo_vertice_glow.obj?raw";
+import nodoVerticeGlowMtl from "../../modelos3d/modelos/edificios/nodo_vertice_glow.mtl?raw";
+import bloqueColmenaObj from "../../modelos3d/modelos/edificios/bloque_colmena.obj?raw";
+import bloqueColmenaMtl from "../../modelos3d/modelos/edificios/bloque_colmena.mtl?raw";
+import bloqueColmenaBodyObj from "../../modelos3d/modelos/edificios/bloque_colmena_body.obj?raw";
+import bloqueColmenaBodyMtl from "../../modelos3d/modelos/edificios/bloque_colmena_body.mtl?raw";
+import bloqueColmenaGlowObj from "../../modelos3d/modelos/edificios/bloque_colmena_glow.obj?raw";
+import bloqueColmenaGlowMtl from "../../modelos3d/modelos/edificios/bloque_colmena_glow.mtl?raw";
+import plazaZenitObj from "../../modelos3d/modelos/edificios/plaza_zenit.obj?raw";
+import plazaZenitMtl from "../../modelos3d/modelos/edificios/plaza_zenit.mtl?raw";
+import plazaZenitGlowObj from "../../modelos3d/modelos/edificios/plaza_zenit_glow.obj?raw";
+import plazaZenitGlowMtl from "../../modelos3d/modelos/edificios/plaza_zenit_glow.mtl?raw";
 import towerObj from "../../modelos3d/modelos/edificios/saka_tower.obj?raw";
 import towerMtl from "../../modelos3d/modelos/edificios/saka_tower.mtl?raw";
 import towerGlowObj from "../../modelos3d/modelos/edificios/saka_tower_glow.obj?raw";
 
 type Position = { x: number; y: number };
 type Car = Position & { id: string; direction: string; destination: Position; route: Position[] };
-type TrafficLight = Position & { green: boolean; approaches: TrafficDirection[] };
+type TrafficLight = Position & { phase: "north_south" | "east_west" | "all_red" };
 type CityState = {
   width: number;
   height: number;
   map: string[];
   step: number;
   cars: Car[];
-  trafficLights: TrafficLight[];
   obstacles: Position[];
   destinations: Position[];
   carsCreated: number;
   carsArrived: number;
   trafficWaitSteps: number;
-  signalWaitSteps: number;
   intersectionWaitSteps: number;
+  signalWaitSteps: number;
+  trafficLights: TrafficLight[];
+  spawnInterval: number;
   averageTripSteps: number | null;
   carLimit: number;
   running: boolean;
@@ -47,6 +60,15 @@ type CityState = {
 };
 
 const api = "http://127.0.0.1:8586";
+const towerSite = { row: 18, column: 17 };
+
+class ApiResponseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ApiResponseError";
+  }
+}
+
 function getElement<T extends HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`No se encontró el elemento ${selector}.`);
@@ -69,6 +91,7 @@ const stepButton = getElement<HTMLButtonElement>("#step-button");
 const resetButton = getElement<HTMLButtonElement>("#reset-button");
 const cameraResetButton = getElement<HTMLButtonElement>("#camera-reset");
 const carCount = getElement<HTMLInputElement>("#car-count");
+const spawnIntervalInput = getElement<HTMLInputElement>("#spawn-interval");
 const gl = getWebGL2Context(canvas);
 
 function compileShader(type: number, source: string): WebGLShader {
@@ -163,21 +186,16 @@ function loadMesh(obj: string, mtl: string): Mesh {
   return createMesh(loader.loadObj(obj));
 }
 
-const signalArrow = createMesh({
-  a_position: { numComponents: 3, data: [
-    -0.25, 0, -0.055, -0.06, 0, -0.055, -0.06, 0, 0.055,
-    -0.25, 0, -0.055, -0.06, 0, 0.055, -0.25, 0, 0.055,
-    0.20, 0, 0, -0.06, 0, -0.15, -0.06, 0, 0.15,
-  ] },
-  a_color: { numComponents: 4, data: Array(9).fill([0, 0, 0, 0]).flat() },
-  a_normal: { numComponents: 3, data: Array(9).fill([0, 1, 0]).flat() },
-  a_texCoord: { numComponents: 2, data: Array(9).fill([0, 0]).flat() },
-});
-
 const meshes = {
   voltaro: [loadMesh(voltaroObj, voltaroMtl), loadMesh(voltaroBodyObj, voltaroMtl), loadMesh(voltaroGlowObj, voltaroMtl)],
   taxi: [loadMesh(taxiObj, taxiMtl), loadMesh(taxiGlowObj, taxiMtl)],
   wheel: loadMesh(wheelObj, wheelMtl),
+  buildings: [
+    [loadMesh(nodoVerticeObj, nodoVerticeMtl), loadMesh(nodoVerticeGlowObj, nodoVerticeGlowMtl)],
+    [loadMesh(bloqueColmenaObj, bloqueColmenaMtl), loadMesh(bloqueColmenaBodyObj, bloqueColmenaBodyMtl),
+      loadMesh(bloqueColmenaGlowObj, bloqueColmenaGlowMtl)],
+    [loadMesh(plazaZenitObj, plazaZenitMtl), loadMesh(plazaZenitGlowObj, plazaZenitGlowMtl)],
+  ],
   tower: [loadMesh(towerObj, towerMtl), loadMesh(towerGlowObj, towerMtl)],
 };
 
@@ -277,9 +295,12 @@ const colors = {
   sidewalk: [0.18, 0.19, 0.22, 1],
   destination: [0.58, 0.42, 0.16, 1],
   car: [0.12, 0.83, 0.94, 1],
-  pole: [0.16, 0.2, 0.25, 1],
-  signalBody: [0.055, 0.075, 0.105, 1],
   lane: [0.2, 0.82, 0.91, 1],
+  signalPole: [0.11, 0.13, 0.19, 1],
+  signalHousing: [0.025, 0.035, 0.055, 1],
+  signalOff: [0.08, 0.09, 0.12, 1],
+  signalRed: [1, 0.08, 0.12, 1],
+  signalGreen: [0.05, 1, 0.36, 1],
 };
 
 function cellPosition(x: number, y: number): [number, number] {
@@ -316,6 +337,20 @@ function drawCube(viewProjection: Mat4, x: number, y: number, z: number, sx: num
   gl.disableVertexAttribArray(texCoordAttribute);
   gl.vertexAttrib2f(texCoordAttribute, 0, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 36);
+}
+
+function drawTrafficSignalHead(viewProjection: Mat4, x: number, z: number, green: boolean): void {
+  drawCube(viewProjection, x, 0.54, z, 0.055, 0.52, 0.055, colors.signalPole);
+  drawCube(viewProjection, x, 1.2, z, 0.22, 0.45, 0.12, colors.signalHousing);
+  drawCube(
+    viewProjection, x, 1.48, z, 0.18, 0.13, 0.2,
+    green ? colors.signalOff : colors.signalRed, !green,
+  );
+  drawCube(viewProjection, x, 1.2, z, 0.18, 0.13, 0.2, colors.signalOff);
+  drawCube(
+    viewProjection, x, 0.92, z, 0.18, 0.13, 0.2,
+    green ? colors.signalGreen : colors.signalOff, green,
+  );
 }
 
 function drawMesh(mesh: Mesh, viewProjection: Mat4, world: Mat4, color: number[], emissive = false): void {
@@ -366,9 +401,6 @@ function render(): void {
     drawCube(viewProjection, 0, -0.28, 0, state.width / 2, 0.08, state.height / 2, colors.ground);
     if (streets) drawMesh(streets, viewProjection, M4.identity(), [1, 1, 1, 1]);
     if (carRoutes) drawMesh(carRoutes, viewProjection, M4.identity(), [1, 1, 1, 1]);
-    const towerRow = state.height / 2 - 1;
-    const towerColumn = state.width / 2 - 1;
-
     for (let row = 0; row < state.height; row++) {
       for (let column = 0; column < state.width; column++) {
         const symbol = state.map[row][column];
@@ -379,11 +411,18 @@ function render(): void {
           if (sidewalk) {
             drawMesh(sidewalk, viewProjection, M4.translation(V3.create(x, buildingBase, z)), [1, 1, 1, 1]);
           }
-          if ((row === towerRow || row === towerRow + 1) &&
-              (column === towerColumn || column === towerColumn + 1)) {
+          if ((row === towerSite.row || row === towerSite.row + 1) &&
+              (column === towerSite.column || column === towerSite.column + 1)) {
             continue;
           }
-          if (buildings.length) {
+          const buildingVariant = (row + column) % 5;
+          if (buildingVariant < 3) {
+            const buildingWorld = M4.translation(V3.create(x, buildingBase, z));
+            const shade = (row + column) % 2 === 0 ? colors.buildingA : colors.buildingB;
+            for (const mesh of meshes.buildings[buildingVariant]) {
+              drawMesh(mesh, viewProjection, buildingWorld, shade);
+            }
+          } else if (buildings.length) {
             const building = buildings[(row * 17 + column * 7) % buildings.length];
             const translate = M4.translation(V3.create(x, buildingBase, z));
             const scale = M4.scale(V3.create(building.scale, building.scale, building.scale));
@@ -403,47 +442,20 @@ function render(): void {
       }
     }
 
-    const towerWorld = M4.translation(V3.create(0, -0.0038, 0));
+    const [towerX, towerZ] = cellPosition(
+      towerSite.column + 0.5,
+      state.height - towerSite.row - 1.5,
+    );
+    const towerWorld = M4.translation(V3.create(towerX, -0.0038, towerZ));
     for (const mesh of meshes.tower) drawMesh(mesh, viewProjection, towerWorld, [1, 1, 1, 1]);
 
     for (const light of state.trafficLights) {
-      const [x, z] = cellPosition(light.x, light.y);
-      const row = state.height - light.y - 1;
-      const lenses = signalColors(light.green);
-      const activeColor = light.green ? lenses.green : lenses.red;
-      for (const direction of light.approaches) {
-        const layout = trafficLightLayout(state.map, row, light.x, direction);
-        const { dx, dz } = layout;
-        const horizontal = dx !== 0;
-        const headX = x + layout.headX;
-        const headZ = z + layout.headZ;
-        const poleX = x + layout.poleX;
-        const poleZ = z + layout.poleZ;
-        drawCube(viewProjection, x - dx * 0.46, -0.018, z - dz * 0.46,
-          horizontal ? 0.025 : 0.40, 0.004, horizontal ? 0.40 : 0.025, activeColor, true);
-        const arrowWorld = M4.multiply(
-          M4.translation(V3.create(x - dx * 0.16, -0.012, z - dz * 0.16)),
-          M4.rotationY(layout.rotation),
-        );
-        drawMesh(signalArrow, viewProjection, arrowWorld, activeColor, true);
-        drawCube(viewProjection, poleX, 0.02, poleZ, 0.075, 0.06, 0.075, colors.signalBody);
-        drawCube(viewProjection, poleX, 0.87, poleZ, 0.045, 0.85, 0.045, colors.pole);
-        drawCube(viewProjection, (poleX + headX) / 2, 1.72, (poleZ + headZ) / 2,
-          horizontal ? 0.04 : Math.abs(poleX - headX) / 2 + 0.04, 0.04,
-          horizontal ? Math.abs(poleZ - headZ) / 2 + 0.04 : 0.04, colors.pole);
-        drawCube(viewProjection, headX, 1.84, headZ,
-          horizontal ? 0.08 : 0.18, 0.29, horizontal ? 0.18 : 0.08, colors.signalBody);
-        drawCube(viewProjection, headX, 2.15, headZ,
-          horizontal ? 0.10 : 0.20, 0.035, horizontal ? 0.20 : 0.10, activeColor, true);
-        for (const face of [-1, 1]) {
-          const faceX = headX + face * dx * 0.084;
-          const faceZ = headZ + face * dz * 0.084;
-          drawCube(viewProjection, faceX, 1.98, faceZ,
-            horizontal ? 0.006 : 0.13, 0.08, horizontal ? 0.13 : 0.006, lenses.red, true);
-          drawCube(viewProjection, faceX, 1.70, faceZ,
-            horizontal ? 0.006 : 0.13, 0.08, horizontal ? 0.13 : 0.006, lenses.green, true);
-        }
-      }
+      const horizontalGreen = light.phase === "east_west";
+      const verticalGreen = light.phase === "north_south";
+      const [horizontalX, horizontalZ] = cellPosition(light.x + 0.15, light.y + 0.65);
+      const [verticalX, verticalZ] = cellPosition(light.x + 0.85, light.y + 0.35);
+      drawTrafficSignalHead(viewProjection, horizontalX, horizontalZ, horizontalGreen);
+      drawTrafficSignalHead(viewProjection, verticalX, verticalZ, verticalGreen);
     }
 
     for (const car of state.cars) {
@@ -481,11 +493,9 @@ function render(): void {
 
 function showState(nextState: CityState): void {
   if (!state || state.map.join("\n") !== nextState.map.join("\n")) {
-    const centerRow = nextState.height / 2 - 1;
-    const centerColumn = nextState.width / 2 - 1;
-    if (!Number.isInteger(centerRow) || !Number.isInteger(centerColumn) ||
-        ![0, 1].every(row => [0, 1].every(column => nextState.map[centerRow + row]?.[centerColumn + column] === "#"))) {
-      throw new Error("La torre central necesita cuatro celdas de edificio en el centro del mapa.");
+    if (![0, 1].every(row => [0, 1].every(column =>
+      nextState.map[towerSite.row + row]?.[towerSite.column + column] === "#"))) {
+      throw new Error("La torre necesita cuatro celdas de edificio en su sitio.");
     }
     roadLayout = findCrosswalks(nextState.map, intersectionDirections);
     const geometry = createCyberStreets(nextState.map, roadLayout.crossings, roadLayout.intersections);
@@ -546,11 +556,12 @@ function showState(nextState: CityState): void {
   routeList.replaceChildren(...entries);
   document.querySelector("#step-count")!.textContent = String(state.step);
   document.querySelector("#active-cars")!.textContent = String(state.cars.length);
-  document.querySelector("#created-cars")!.textContent = `${state.carsCreated} / ${state.carLimit}`;
+  document.querySelector("#created-cars")!.textContent =
+    `${state.carsCreated} / ${state.carLimit || "sin límite"}`;
   document.querySelector("#arrived-cars")!.textContent = String(state.carsArrived);
   document.querySelector("#traffic-wait")!.textContent = String(state.trafficWaitSteps);
-  document.querySelector("#signal-wait")!.textContent = String(state.signalWaitSteps);
   document.querySelector("#intersection-wait")!.textContent = String(state.intersectionWaitSteps);
+  document.querySelector("#signal-wait")!.textContent = String(state.signalWaitSteps);
   document.querySelector("#average-trip")!.textContent = state.averageTripSteps === null
     ? "—" : state.averageTripSteps.toFixed(1);
   if (!state.running) {
@@ -572,7 +583,12 @@ async function requestState(path: string, method = "GET", body?: object): Promis
     body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.message ?? `Error HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new ApiResponseError(result.message ?? `Error HTTP ${response.status}`);
+  }
+  if (!Array.isArray(result.trafficLights) || typeof result.signalWaitSteps !== "number") {
+    throw new ApiResponseError("Reinicia el servidor Mesa para cargar el estado de los semáforos.");
+  }
   showState(result as CityState);
 }
 
@@ -585,7 +601,8 @@ async function runRequest(path: string, method = "POST", body?: object): Promise
     await requestState(path, method, body);
   } catch (error) {
     errorText.textContent = error instanceof Error ? error.message : "No se pudo contactar al servidor Mesa.";
-    statusText.textContent = "Error de conexión";
+    statusText.textContent = error instanceof ApiResponseError
+      ? "Solicitud rechazada" : "Error de conexión";
   } finally {
     busy = false;
     stepButton.disabled = state !== null && !state.running;
@@ -599,9 +616,18 @@ playButton.addEventListener("click", () => {
 });
 stepButton.addEventListener("click", () => void runRequest("/step"));
 resetButton.addEventListener("click", () => {
+  if (!carCount.checkValidity() || !spawnIntervalInput.checkValidity()) {
+    errorText.textContent = "Revisa el límite (0 a 500) y usa un intervalo entero positivo.";
+    statusText.textContent = "Configuración inválida";
+    (carCount.checkValidity() ? spawnIntervalInput : carCount).reportValidity();
+    return;
+  }
   playing = false;
   playButton.textContent = "Iniciar";
-  void runRequest("/reset", "POST", { cars: Number(carCount.value) });
+  void runRequest("/reset", "POST", {
+    cars: Number(carCount.value),
+    spawnInterval: Number(spawnIntervalInput.value),
+  });
 });
 
 canvas.addEventListener("pointerdown", (event) => {

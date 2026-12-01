@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ObjLoader } from "../../modelos3d/codigo/obj_loader.ts";
+
+const buildingAssets = new URL("../../modelos3d/modelos/edificios/", import.meta.url);
 
 test("separa objetos, triangula caras y conserva sus coordenadas de textura", () => {
   const loader = new ObjLoader();
@@ -51,5 +54,36 @@ f 1 2 3
   assert.equal(loader.getMaterial("red").mapKd, "red.png");
   assert.equal(groups.red.a_position.data.length, 18);
   assert.equal(groups.green.a_position.data.length, 9);
+});
+
+test("carga los edificios nuevos y sus capas de cuerpo y brillo", () => {
+  const layers = [
+    ["nodo_vertice.obj", "nodo_vertice.mtl"],
+    ["nodo_vertice_glow.obj", "nodo_vertice_glow.mtl"],
+    ["bloque_colmena.obj", "bloque_colmena.mtl"],
+    ["bloque_colmena_body.obj", "bloque_colmena_body.mtl"],
+    ["bloque_colmena_glow.obj", "bloque_colmena_glow.mtl"],
+    ["plaza_zenit.obj", "plaza_zenit.mtl"],
+    ["plaza_zenit_glow.obj", "plaza_zenit_glow.mtl"],
+  ];
+
+  for (const [obj, mtl] of layers) {
+    const loader = new ObjLoader();
+    loader.loadMtl(readFileSync(new URL(mtl, buildingAssets), "utf8"));
+    const arrays = loader.loadObj(readFileSync(new URL(obj, buildingAssets), "utf8"));
+    assert.ok(arrays.a_position.data.length > 0, obj);
+    assert.equal(arrays.a_position.data.length % 9, 0, obj);
+    assert.equal(arrays.a_color.data.length, arrays.a_position.data.length / 3 * 4, obj);
+  }
+
+  const bodyLoader = new ObjLoader();
+  bodyLoader.loadMtl(readFileSync(new URL("bloque_colmena_body.mtl", buildingAssets), "utf8"));
+  const body = bodyLoader.loadObj(readFileSync(new URL("bloque_colmena_body.obj", buildingAssets), "utf8"));
+  assert.ok(body.a_color.data.some((value, index) => index % 4 === 3 && value === 0));
+
+  const glowLoader = new ObjLoader();
+  glowLoader.loadMtl(readFileSync(new URL("plaza_zenit_glow.mtl", buildingAssets), "utf8"));
+  const glow = glowLoader.loadObj(readFileSync(new URL("plaza_zenit_glow.obj", buildingAssets), "utf8"));
+  assert.ok(glow.a_color.data.some((value, index) => index % 4 === 3 && value === 2));
 });
 

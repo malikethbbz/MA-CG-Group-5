@@ -1,8 +1,0 @@
-node_modules
-Server
-.git
-.gitignore
-*.md
-.vite
-dist
-npm-debug.log*

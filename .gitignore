@@ -1,9 +1,0 @@
-__pycache__/
-*.pyc
-.venv/
-.agents/
-node_modules/
-dist/
-.pytest_cache/
-.coverage
-.claude/

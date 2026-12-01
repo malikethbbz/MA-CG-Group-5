@@ -1,8 +1,8 @@
 {
   ">": "Right",
   "<": "Left",
-  "S": 15,
-  "s": 7,
+  "S": "Road",
+  "s": "Road",
   "#": "Obstacle",
   "v": "Down",
   "^": "Up",

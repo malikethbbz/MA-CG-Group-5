@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, request, send_file
 from flask_cors import CORS
 
-from traffic_base.agent import Car, Destination, DIRECTION_OFFSETS, Obstacle, Road, Traffic_Light
+from traffic_base.agent import Car, Destination, Obstacle, Road
 from traffic_base.model import CityModel
 
 
@@ -24,7 +24,6 @@ for name, folder in {
     "road_4m": "Street_modules",
     "road_line_4m": "Street_modules",
     "road_crosswalk_4m": "Street_modules",
-    "traffic_light": "Street_furniture",
 }.items():
     for extension in ("obj", "mtl"):
         CITY_ASSETS[f"psx-{name}.{extension}"] = PSX_MODELS / folder / f"{name}.{extension}"
@@ -46,7 +45,6 @@ def city_asset(name):
 
 def get_state():
     cars = []
-    traffic_lights = []
     obstacles = []
     destinations = []
 
@@ -67,18 +65,6 @@ def get_state():
                         ],
                     }
                 )
-            elif isinstance(agent, Traffic_Light):
-                traffic_lights.append(
-                    {
-                        "x": x,
-                        "y": y,
-                        "green": agent.state,
-                        "approaches": [
-                            direction for direction, (dx, dy) in DIRECTION_OFFSETS.items()
-                            if city_model.road_graph.has_edge((x - dx, y - dy), (x, y))
-                        ],
-                    }
-                )
             elif isinstance(agent, Obstacle):
                 obstacles.append({"x": x, "y": y})
             elif isinstance(agent, Destination):
@@ -90,14 +76,22 @@ def get_state():
         "map": city_model.map_rows,
         "step": city_model.steps,
         "cars": cars,
-        "trafficLights": traffic_lights,
         "obstacles": obstacles,
         "destinations": destinations,
         "carsCreated": city_model.cars_created,
         "carsArrived": city_model.cars_arrived,
         "trafficWaitSteps": city_model.traffic_wait_steps,
-        "signalWaitSteps": city_model.signal_wait_steps,
         "intersectionWaitSteps": city_model.intersection_wait_steps,
+        "signalWaitSteps": city_model.signal_wait_steps,
+        "trafficLights": [
+            {
+                "x": min(x for x, _ in crossing),
+                "y": min(y for _, y in crossing),
+                "phase": city_model.traffic_light_phase(crossing),
+            }
+            for crossing in city_model.traffic_light_groups
+        ],
+        "spawnInterval": city_model.spawn_interval,
         "averageTripSteps": (
             city_model.completed_trip_steps / city_model.cars_arrived
             if city_model.cars_arrived else None
@@ -131,10 +125,27 @@ def reset():
     except (AttributeError, TypeError, ValueError):
         return jsonify({"message": "The 'cars' value must be an integer."}), 400
 
-    if not 0 <= number_of_cars <= 50:
-        return jsonify({"message": "The car limit must be between 0 and 50."}), 400
+    if not 0 <= number_of_cars <= 500:
+        return jsonify({"message": "El límite de carros debe estar entre 0 y 500."}), 400
 
-    city_model = CityModel(number_of_cars)
+    try:
+        raw_spawn_interval = request.json.get("spawnInterval", 10)
+        if isinstance(raw_spawn_interval, bool) or not isinstance(
+            raw_spawn_interval, (int, str)
+        ):
+            raise ValueError
+        spawn_interval = int(raw_spawn_interval)
+    except (AttributeError, TypeError, ValueError):
+        return jsonify(
+            {"message": "The 'spawnInterval' value must be a positive integer."}
+        ), 400
+
+    if spawn_interval < 1:
+        return jsonify(
+            {"message": "The 'spawnInterval' value must be a positive integer."}
+        ), 400
+
+    city_model = CityModel(number_of_cars, spawn_interval=spawn_interval)
     return jsonify(get_state())
 
 

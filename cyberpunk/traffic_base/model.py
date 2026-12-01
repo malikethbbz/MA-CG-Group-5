@@ -5,23 +5,40 @@ import networkx as nx
 from mesa import Model
 from mesa.discrete_space import OrthogonalMooreGrid
 
-from .agent import Car, Destination, DIRECTION_OFFSETS, Obstacle, Road, Traffic_Light
+from .agent import (
+    Car,
+    Destination,
+    DIRECTION_OFFSETS,
+    Obstacle,
+    Road,
+    SIDEWAYS_COST,
+    STRAIGHT_COST,
+    is_legal_move,
+)
+
+TRAFFIC_LIGHT_GREEN_STEPS = 10
+TRAFFIC_LIGHT_CLEARANCE_STEPS = 1
+TRAFFIC_LIGHT_CYCLE_STEPS = 2 * (
+    TRAFFIC_LIGHT_GREEN_STEPS + TRAFFIC_LIGHT_CLEARANCE_STEPS
+)
 
 
 class CityModel(Model):
     """Create the Mesa city model from the cyberpunk character map."""
 
-    GREEN_STEPS = 8
-    ALL_RED_STEPS = 2
-
-    def __init__(self, N, seed=42):
+    def __init__(self, N, seed=42, spawn_interval=10):
         super().__init__(seed=seed)
+        if (
+            isinstance(spawn_interval, bool)
+            or not isinstance(spawn_interval, int)
+            or spawn_interval < 1
+        ):
+            raise ValueError("spawn_interval must be a positive integer.")
 
         city_files = Path(__file__).resolve().parent.parent / "city_files"
         dictionary_path = city_files / "mapDictionary.json"
         map_path = city_files / "2026_cyberpunk.txt"
         intersections_path = city_files / "intersections.json"
-        signal_groups_path = city_files / "traffic_light_groups.json"
 
         with dictionary_path.open(encoding="utf-8") as dictionary_file:
             data_dictionary = json.load(dictionary_file)
@@ -42,14 +59,12 @@ class CityModel(Model):
         self.cars_arrived = 0
         self.completed_trip_steps = 0
         self.traffic_wait_steps = 0
-        self.signal_wait_steps = 0
         self.intersection_wait_steps = 0
-        self.accepting_cars = N > 0
-        self.stop_reason = None if self.accepting_cars else "limit"
-        self.spawn_interval = 10
-        self._next_spawn_point = 0
+        self.signal_wait_steps = 0
+        self.accepting_cars = True
+        self.stop_reason = None
+        self.spawn_interval = spawn_interval
         self._last_destination = None
-        self.traffic_lights = []
         self.grid = OrthogonalMooreGrid(
             [self.width, self.height], capacity=100, torus=False
         )
@@ -67,21 +82,12 @@ class CityModel(Model):
                 if symbol in ("v", "^", ">", "<"):
                     Road(self, cell, data_dictionary[symbol])
                 elif symbol in ("S", "s"):
-                    traffic_light = Traffic_Light(
-                        self,
-                        cell,
-                        False if symbol == "S" else True,
-                        int(data_dictionary[symbol]),
-                    )
-                    self.traffic_lights.append(traffic_light)
                     for direction in special_roads[(row_index, column)]:
                         Road(self, cell, direction)
                 elif symbol == "#":
                     Obstacle(self, cell)
                 elif symbol == "D":
                     Destination(self, cell)
-                    for direction in special_roads[(row_index, column)]:
-                        Road(self, cell, direction)
                 else:
                     raise ValueError(
                         f"Unsupported map symbol {symbol!r} at row "
@@ -122,44 +128,38 @@ class CityModel(Model):
                         raise ValueError(f"Overlapping intersections at {point}.")
                     self.intersections_by_cell[point] = crossing
 
-        self.spawn_points = [(0, self.height - 2), (self.width - 1, 1)]
+        self.traffic_light_groups = sorted(
+            set(self.intersections_by_cell.values()), key=min
+        )
+
+        self.spawn_points = [
+            (0, 0),
+            (0, self.height - 1),
+            (self.width - 1, 0),
+            (self.width - 1, self.height - 1),
+        ]
         for point in self.spawn_points:
             if not any(isinstance(agent, Road) for agent in self.grid[point].agents):
                 raise ValueError(f"Spawn point {point} must be on a road.")
 
         self.road_graph = self._build_road_graph()
-        with signal_groups_path.open(encoding="utf-8") as groups_file:
-            signal_groups = json.load(groups_file)
-        self.signal_groups = []
-        for group in signal_groups:
-            lights = {"horizontal": [], "vertical": []}
-            for axis, directions in (
-                ("horizontal", {"Left", "Right"}),
-                ("vertical", {"Up", "Down"}),
-            ):
-                for position in group[axis]:
-                    point = tuple(position)
-                    if point not in self.road_graph:
-                        raise ValueError(f"Signal {point} must be on a road.")
-                    predecessors = list(self.road_graph.predecessors(point))
-                    if len(predecessors) != 1:
-                        raise ValueError(f"Signal {point} must have one approach.")
-                    previous = predecessors[0]
-                    offset = (point[0] - previous[0], point[1] - previous[1])
-                    direction = next(
-                        name for name, delta in DIRECTION_OFFSETS.items() if delta == offset
-                    )
-                    cell = self.grid[point]
-                    if direction not in directions or any(
-                        isinstance(agent, Traffic_Light) for agent in cell.agents
-                    ):
-                        raise ValueError(f"Invalid {axis} signal at {point}.")
-                    light = Traffic_Light(
-                        self, cell, state=axis == "horizontal", coordinated=True
-                    )
-                    lights[axis].append(light)
-                    self.traffic_lights.append(light)
-            self.signal_groups.append(lights)
+        self.traffic_light_axes = {}
+        self.traffic_light_offsets = {}
+        dual_axis_index = 0
+        for crossing in self.traffic_light_groups:
+            axes = {
+                "east_west" if source[0] != target[0] else "north_south"
+                for source, target in self.road_graph.edges
+                if target in crossing and source not in crossing
+            }
+            if not axes:
+                raise ValueError(f"Intersection {min(crossing)} has no legal entrances.")
+            self.traffic_light_axes[crossing] = tuple(
+                axis for axis in ("north_south", "east_west") if axis in axes
+            )
+            self.traffic_light_offsets[crossing] = dual_axis_index * 3
+            if len(axes) > 1:
+                dual_axis_index += 1
 
         self.reachable_destinations = {}
         for point in self.spawn_points:
@@ -174,7 +174,7 @@ class CityModel(Model):
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
-        """Connect neighboring road cells in their permitted directions."""
+        """Connect legal forward and sideways moves between neighboring road cells."""
         graph = nx.DiGraph()
 
         for cell in self.grid.all_cells.cells:
@@ -190,12 +190,38 @@ class CityModel(Model):
             )
 
         for point, data in graph.nodes(data=True):
-            for direction, (dx, dy) in DIRECTION_OFFSETS.items():
-                if direction not in data["directions"]:
+            for move in DIRECTION_OFFSETS.values():
+                neighbor = (point[0] + move[0], point[1] + move[1])
+                if neighbor not in graph:
                     continue
-                neighbor = (point[0] + dx, point[1] + dy)
-                if neighbor in graph and direction in graph.nodes[neighbor]["directions"]:
-                    graph.add_edge(point, neighbor)
+                legal_pairs = [
+                    (from_direction, to_direction)
+                    for from_direction in data["directions"]
+                    for to_direction in graph.nodes[neighbor]["directions"]
+                    if is_legal_move(move, from_direction, to_direction)
+                ]
+                if legal_pairs:
+                    cost = min(
+                        STRAIGHT_COST
+                        if move == DIRECTION_OFFSETS[from_direction]
+                        else SIDEWAYS_COST
+                        for from_direction, _ in legal_pairs
+                    )
+                    graph.add_edge(point, neighbor, weight=cost)
+
+        destination_cells = {
+            cell.coordinate
+            for cell in self.grid.all_cells.cells
+            if any(isinstance(agent, Destination) for agent in cell.agents)
+        }
+        destination_approaches = {
+            (x + dx, y + dy)
+            for x, y in destination_cells
+            for dx, dy in DIRECTION_OFFSETS.values()
+            if (x + dx, y + dy) in graph
+        }
+        for point in graph:
+            graph.nodes[point]["destination"] = point in destination_approaches
 
         return graph
 
@@ -211,7 +237,36 @@ class CityModel(Model):
         if avoid:
             graph = graph.copy()
             graph.remove_nodes_from(set(avoid) - {start})
-        return nx.shortest_path(graph, source=start, target=destination)
+        return nx.shortest_path(graph, source=start, target=destination, weight="weight")
+
+    def traffic_light_phase(self, crossing):
+        axes = self.traffic_light_axes[crossing]
+        if len(axes) == 1:
+            return axes[0]
+
+        phase_step = (
+            self.steps + self.traffic_light_offsets[crossing]
+        ) % TRAFFIC_LIGHT_CYCLE_STEPS
+        if phase_step < TRAFFIC_LIGHT_GREEN_STEPS:
+            return "north_south"
+        phase_step -= TRAFFIC_LIGHT_GREEN_STEPS
+        if phase_step < TRAFFIC_LIGHT_CLEARANCE_STEPS:
+            return "all_red"
+        phase_step -= TRAFFIC_LIGHT_CLEARANCE_STEPS
+        if phase_step < TRAFFIC_LIGHT_GREEN_STEPS:
+            return "east_west"
+        return "all_red"
+
+    def signal_allows_move(self, current, next_position):
+        crossing = self.intersections_by_cell.get(next_position)
+        if crossing is None or current in crossing:
+            return True
+
+        phase = self.traffic_light_phase(crossing)
+        if phase == "all_red":
+            return False
+        axis = "east_west" if current[0] != next_position[0] else "north_south"
+        return phase == axis
 
     def exit_reserved(self, position, exclude=None):
         for car in self.agents:
@@ -229,57 +284,28 @@ class CityModel(Model):
 
     @staticmethod
     def _infer_special_roads(map_rows, data_dictionary):
-        """Find the road directions hidden under traffic lights and destinations."""
+        """Find road directions hidden under traffic lights."""
         arrows = {symbol: data_dictionary[symbol] for symbol in ("v", "^", ">", "<")}
         special_cells = {
             (row_index, column)
             for row_index, row in enumerate(map_rows)
             for column, symbol in enumerate(row)
-            if symbol in ("S", "s", "D")
+            if symbol in ("S", "s")
         }
         directions = {point: set() for point in special_cells}
         height, width = len(map_rows), len(map_rows[0])
 
-        def symbol_at(row, column):
-            if 0 <= row < height and 0 <= column < width:
-                return map_rows[row][column]
-            return None
-
-        axes = (
-            ((-1, 0), (1, 0), ("v", "^")),
-            ((0, -1), (0, 1), ("<", ">")),
-        )
-
-        changed = True
-        while changed:
-            changed = False
-            for row, column in special_cells:
-                for (first_row, first_column), (second_row, second_column), _ in axes:
-                    first = symbol_at(row + first_row, column + first_column)
-                    second = symbol_at(row + second_row, column + second_column)
-
-                    for arrow, opposite in ((first, second), (second, first)):
-                        if arrow in arrows and (
-                            opposite in arrows and arrows[opposite] == arrows[arrow]
-                            or opposite in ("S", "s", "D")
-                        ):
-                            if arrows[arrow] not in directions[(row, column)]:
-                                directions[(row, column)].add(arrows[arrow])
-                                changed = True
-
-                    for neighbor_row, neighbor_column in (
-                        (row + first_row, column + first_column),
-                        (row + second_row, column + second_column),
-                    ):
-                        neighbor = (neighbor_row, neighbor_column)
-                        if neighbor not in special_cells:
-                            continue
-                        for direction in directions[neighbor]:
-                            is_vertical = direction in ("Up", "Down")
-                            if is_vertical == (first_column == second_column):
-                                if direction not in directions[(row, column)]:
-                                    directions[(row, column)].add(direction)
-                                    changed = True
+        for row, column in special_cells:
+            for neighbor_row, neighbor_column in (
+                (row - 1, column),
+                (row + 1, column),
+                (row, column - 1),
+                (row, column + 1),
+            ):
+                if 0 <= neighbor_row < height and 0 <= neighbor_column < width:
+                    symbol = map_rows[neighbor_row][neighbor_column]
+                    if symbol in arrows:
+                        directions[(row, column)].add(arrows[symbol])
 
         unresolved = [point for point, roads in directions.items() if not roads]
         if unresolved:
@@ -292,23 +318,14 @@ class CityModel(Model):
         """Advance the model by one step."""
         if not self.running:
             return
-        phase = self.steps % (2 * (self.GREEN_STEPS + self.ALL_RED_STEPS))
-        horizontal_green = phase < self.GREEN_STEPS
-        vertical_green = (
-            self.GREEN_STEPS + self.ALL_RED_STEPS
-            <= phase < 2 * self.GREEN_STEPS + self.ALL_RED_STEPS
-        )
-        for group in self.signal_groups:
-            for light in group["horizontal"]:
-                light.state = horizontal_green
-            for light in group["vertical"]:
-                light.state = vertical_green
-
         if self.accepting_cars and self.steps % self.spawn_interval == 0:
-            if not self._spawn_car():
+            spawned = self._spawn_car()
+            if not spawned and not any(
+                isinstance(agent, Car) for agent in self.agents
+            ):
                 self.accepting_cars = False
                 self.stop_reason = "spawn_blocked"
-            elif self.cars_created >= self.num_agents:
+            elif spawned and self.num_agents and self.cars_created >= self.num_agents:
                 self.accepting_cars = False
                 self.stop_reason = "limit"
 
@@ -319,11 +336,10 @@ class CityModel(Model):
             self.running = False
 
     def _spawn_car(self):
-        for offset in range(len(self.spawn_points)):
-            point_index = (self._next_spawn_point + offset) % len(
-                self.spawn_points
-            )
-            point = self.spawn_points[point_index]
+        added = 0
+        for point in self.spawn_points:
+            if self.num_agents and self.cars_created >= self.num_agents:
+                break
             cell = self.grid[point]
 
             if (
@@ -342,6 +358,5 @@ class CityModel(Model):
             Car(self, cell, destination)
             self._last_destination = destination
             self.cars_created += 1
-            self._next_spawn_point = (point_index + 1) % len(self.spawn_points)
-            return True
-        return False
+            added += 1
+        return added

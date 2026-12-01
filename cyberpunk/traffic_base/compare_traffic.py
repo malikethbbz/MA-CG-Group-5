@@ -4,7 +4,7 @@ from contextlib import nullcontext
 from random import Random
 from unittest.mock import patch
 
-from .agent import Car, Traffic_Light
+from .agent import Car
 from .model import CityModel
 
 
@@ -19,11 +19,13 @@ class ComparisonCity(CityModel):
         with patch.object(self.random, "choice", side_effect=self.demand_random.choice):
             spawned = super()._spawn_car()
         if spawned:
-            car = next(
-                car for car in self.agents
-                if isinstance(car, Car) and car not in previous
+            new_cars = sorted(
+                (car for car in self.agents if isinstance(car, Car) and car not in previous),
+                key=lambda car: car.unique_id,
             )
-            self.demand.append((car.cell.coordinate, car.destination))
+            self.demand.extend(
+                (car.cell.coordinate, car.destination) for car in new_cars
+            )
         return spawned
 
 
@@ -31,8 +33,6 @@ def next_cell_only(car, position):
     agents = car.model.grid[position].agents
     if any(isinstance(agent, Car) for agent in agents):
         return "traffic"
-    if any(isinstance(agent, Traffic_Light) and not agent.state for agent in agents):
-        return "signal"
     return None
 
 
@@ -75,7 +75,6 @@ def main():
         print(
             f"{label}: espera dentro de cruces={avg('intersection_wait_steps'):.1f}, "
             f"espera por tráfico={avg('traffic_wait_steps'):.1f}, "
-            f"espera por semáforos={avg('signal_wait_steps'):.1f}, "
             f"viaje promedio={trip:.1f}, pasos totales={avg('steps'):.1f}"
         )
 
