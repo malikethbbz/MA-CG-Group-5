@@ -9,6 +9,20 @@ DIRECTION_OFFSETS = {
     "Down": (0, -1),
 }
 
+STRAIGHT_COST = 1
+SIDEWAYS_COST = 1.5
+
+
+def is_legal_move(move, from_direction, to_direction):
+    """Reject moves against either road direction or into the opposite lane."""
+    from_x, from_y = DIRECTION_OFFSETS[from_direction]
+    to_x, to_y = DIRECTION_OFFSETS[to_direction]
+    if move[0] * from_x + move[1] * from_y < 0:
+        return False
+    if move[0] * to_x + move[1] * to_y < 0:
+        return False
+    return (to_x, to_y) != (-from_x, -from_y)
+
 
 class Car(CellAgent):
     """Vehicle that follows a route to its assigned destination."""

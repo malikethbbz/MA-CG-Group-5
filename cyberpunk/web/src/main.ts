@@ -18,6 +18,20 @@ import taxiMtl from "../../modelos3d/modelos/vehiculos/car_metro_cab.mtl?raw";
 import taxiGlowObj from "../../modelos3d/modelos/vehiculos/car_metro_cab_glow.obj?raw";
 import wheelObj from "../../modelos3d/modelos/vehiculos/wheel_standard.obj?raw";
 import wheelMtl from "../../modelos3d/modelos/vehiculos/wheel_standard.mtl?raw";
+import nodoVerticeObj from "../../modelos3d/modelos/edificios/nodo_vertice.obj?raw";
+import nodoVerticeMtl from "../../modelos3d/modelos/edificios/nodo_vertice.mtl?raw";
+import nodoVerticeGlowObj from "../../modelos3d/modelos/edificios/nodo_vertice_glow.obj?raw";
+import nodoVerticeGlowMtl from "../../modelos3d/modelos/edificios/nodo_vertice_glow.mtl?raw";
+import bloqueColmenaObj from "../../modelos3d/modelos/edificios/bloque_colmena.obj?raw";
+import bloqueColmenaMtl from "../../modelos3d/modelos/edificios/bloque_colmena.mtl?raw";
+import bloqueColmenaBodyObj from "../../modelos3d/modelos/edificios/bloque_colmena_body.obj?raw";
+import bloqueColmenaBodyMtl from "../../modelos3d/modelos/edificios/bloque_colmena_body.mtl?raw";
+import bloqueColmenaGlowObj from "../../modelos3d/modelos/edificios/bloque_colmena_glow.obj?raw";
+import bloqueColmenaGlowMtl from "../../modelos3d/modelos/edificios/bloque_colmena_glow.mtl?raw";
+import plazaZenitObj from "../../modelos3d/modelos/edificios/plaza_zenit.obj?raw";
+import plazaZenitMtl from "../../modelos3d/modelos/edificios/plaza_zenit.mtl?raw";
+import plazaZenitGlowObj from "../../modelos3d/modelos/edificios/plaza_zenit_glow.obj?raw";
+import plazaZenitGlowMtl from "../../modelos3d/modelos/edificios/plaza_zenit_glow.mtl?raw";
 import towerObj from "../../modelos3d/modelos/edificios/saka_tower.obj?raw";
 import towerMtl from "../../modelos3d/modelos/edificios/saka_tower.mtl?raw";
 import towerGlowObj from "../../modelos3d/modelos/edificios/saka_tower_glow.obj?raw";
@@ -180,6 +194,12 @@ const meshes = {
   voltaro: [loadMesh(voltaroObj, voltaroMtl), loadMesh(voltaroBodyObj, voltaroMtl), loadMesh(voltaroGlowObj, voltaroMtl)],
   taxi: [loadMesh(taxiObj, taxiMtl), loadMesh(taxiGlowObj, taxiMtl)],
   wheel: loadMesh(wheelObj, wheelMtl),
+  buildings: [
+    [loadMesh(nodoVerticeObj, nodoVerticeMtl), loadMesh(nodoVerticeGlowObj, nodoVerticeGlowMtl)],
+    [loadMesh(bloqueColmenaObj, bloqueColmenaMtl), loadMesh(bloqueColmenaBodyObj, bloqueColmenaBodyMtl),
+      loadMesh(bloqueColmenaGlowObj, bloqueColmenaGlowMtl)],
+    [loadMesh(plazaZenitObj, plazaZenitMtl), loadMesh(plazaZenitGlowObj, plazaZenitGlowMtl)],
+  ],
   tower: [loadMesh(towerObj, towerMtl), loadMesh(towerGlowObj, towerMtl)],
 };
 
@@ -382,7 +402,14 @@ function render(): void {
               (column === towerSite.column || column === towerSite.column + 1)) {
             continue;
           }
-          if (buildings.length) {
+          const buildingVariant = (row + column) % 5;
+          if (buildingVariant < 3) {
+            const buildingWorld = M4.translation(V3.create(x, buildingBase, z));
+            const shade = (row + column) % 2 === 0 ? colors.buildingA : colors.buildingB;
+            for (const mesh of meshes.buildings[buildingVariant]) {
+              drawMesh(mesh, viewProjection, buildingWorld, shade);
+            }
+          } else if (buildings.length) {
             const building = buildings[(row * 17 + column * 7) % buildings.length];
             const translate = M4.translation(V3.create(x, buildingBase, z));
             const scale = M4.scale(V3.create(building.scale, building.scale, building.scale));
@@ -547,7 +574,8 @@ function showState(nextState: CityState): void {
   routeList.replaceChildren(...entries);
   document.querySelector("#step-count")!.textContent = String(state.step);
   document.querySelector("#active-cars")!.textContent = String(state.cars.length);
-  document.querySelector("#created-cars")!.textContent = `${state.carsCreated} / ${state.carLimit}`;
+  document.querySelector("#created-cars")!.textContent =
+    `${state.carsCreated} / ${state.carLimit || "sin límite"}`;
   document.querySelector("#arrived-cars")!.textContent = String(state.carsArrived);
   document.querySelector("#traffic-wait")!.textContent = String(state.trafficWaitSteps);
   document.querySelector("#signal-wait")!.textContent = String(state.signalWaitSteps);

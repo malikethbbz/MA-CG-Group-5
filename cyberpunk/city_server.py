@@ -131,8 +131,8 @@ def reset():
     except (AttributeError, TypeError, ValueError):
         return jsonify({"message": "The 'cars' value must be an integer."}), 400
 
-    if not 0 <= number_of_cars <= 50:
-        return jsonify({"message": "The car limit must be between 0 and 50."}), 400
+    if not 0 <= number_of_cars <= 500:
+        return jsonify({"message": "The car limit must be between 0 and 500."}), 400
 
     city_model = CityModel(number_of_cars)
     return jsonify(get_state())

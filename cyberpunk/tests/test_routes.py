@@ -2,7 +2,16 @@ import unittest
 
 import networkx as nx
 
-from traffic_base.agent import Car, Destination, DIRECTION_OFFSETS, Road, Traffic_Light
+from traffic_base.agent import (
+    Car,
+    Destination,
+    DIRECTION_OFFSETS,
+    Road,
+    SIDEWAYS_COST,
+    STRAIGHT_COST,
+    Traffic_Light,
+    is_legal_move,
+)
 from traffic_base.model import CityModel
 
 
@@ -24,23 +33,33 @@ class RouteTests(unittest.TestCase):
             ("#", "#", "#", "#"),
         )
 
-    def test_road_edges_follow_source_direction_and_allow_turns(self):
+    def test_road_edges_follow_both_directions_and_allow_legal_lane_changes(self):
         graph = self.model.road_graph
         self.assertTrue(graph.has_edge((3, 30), (4, 30)))
         self.assertFalse(graph.has_edge((4, 30), (3, 30)))
 
-        route = self.model.find_route((3, 30), (7, 23))
-        directions = []
-        for first, second in zip(route, route[1:]):
-            delta = (second[0] - first[0], second[1] - first[1])
-            direction = next(
-                name for name, offset in DIRECTION_OFFSETS.items()
-                if offset == delta
+        for first, second, data in graph.edges(data=True):
+            move = (second[0] - first[0], second[1] - first[1])
+            legal_pairs = [
+                (from_direction, to_direction)
+                for from_direction in graph.nodes[first]["directions"]
+                for to_direction in graph.nodes[second]["directions"]
+                if is_legal_move(move, from_direction, to_direction)
+            ]
+            self.assertTrue(legal_pairs, (first, second))
+            expected_cost = min(
+                STRAIGHT_COST
+                if move == DIRECTION_OFFSETS[from_direction]
+                else SIDEWAYS_COST
+                for from_direction, _ in legal_pairs
             )
-            directions.append(direction)
-            self.assertIn(direction, graph.nodes[first]["directions"])
-        self.assertIn("Down", directions)
-        self.assertIn("Left", directions)
+            self.assertEqual(data["weight"], expected_cost)
+
+        route = self.model.find_route((3, 30), (7, 23))
+        self.assertTrue(any(
+            graph.edges[first, second]["weight"] == SIDEWAYS_COST
+            for first, second in zip(route, route[1:])
+        ))
 
     def test_destinations_are_reached_from_adjacent_street_cells(self):
         destination_cells = {
@@ -50,7 +69,7 @@ class RouteTests(unittest.TestCase):
         }
         start = self.model.spawn_points[0]
         targets = self.model.reachable_destinations[start]
-        self.assertEqual(len(targets), 4)
+        self.assertGreater(len(targets), 4)
 
         for target in targets:
             with self.subTest(target=target):
@@ -67,6 +86,16 @@ class RouteTests(unittest.TestCase):
 
         self.assertEqual(len(self.model.traffic_lights), 48)
         self.assertFalse(destination_cells & set(self.model.road_graph))
+
+    def test_routes_use_inner_streets(self):
+        start = self.model.spawn_points[0]
+        targets = self.model.reachable_destinations[start]
+        routes_through_center = []
+        for target in targets:
+            route = self.model.find_route(start, target)
+            if any(12 <= x < 25 and 12 <= y < 25 for x, y in route):
+                routes_through_center.append(route)
+        self.assertGreaterEqual(len(routes_through_center), len(targets) // 3)
 
     def test_signals_and_crossing_overlays_match_the_map(self):
         self.assertEqual(len(self.model.traffic_lights), 48)
@@ -120,6 +149,18 @@ class RouteTests(unittest.TestCase):
         self.assertTrue(model._spawn_car())
         second = next(agent for agent in model.agents if isinstance(agent, Car))
         self.assertEqual(second.cell.coordinate, spawn)
+
+    def test_zero_car_limit_keeps_spawning_until_the_entry_is_blocked(self):
+        model = CityModel(0)
+        self.assertTrue(model.running)
+        self.assertTrue(model.accepting_cars)
+        self.assertIsNone(model.stop_reason)
+
+        for _ in range(model.spawn_interval):
+            model.step()
+
+        self.assertEqual(model.cars_created, 1)
+        self.assertTrue(model.accepting_cars)
 
     def test_multiple_cars_complete_their_trips(self):
         model = CityModel(8)

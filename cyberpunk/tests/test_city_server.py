@@ -63,19 +63,29 @@ class CityServerTests(unittest.TestCase):
             self.assertEqual(after["route"][-1], after["destination"])
             self.assertEqual(len(after["route"]), len(before["route"]) - 1)
 
-    def test_finished_simulation_rejects_steps_and_can_be_reset(self):
+    def test_zero_limit_is_unlimited_and_can_be_reset(self):
         with patch("city_server.city_model", CityModel(0)):
             client = app.test_client()
             state = client.get("/state").get_json()
-            self.assertFalse(state["running"])
-            self.assertFalse(state["acceptingCars"])
-            self.assertEqual(state["stopReason"], "limit")
-            response = client.post("/step")
-            self.assertEqual(response.status_code, 409)
-            self.assertIn("terminó", response.get_json()["message"])
-            self.assertEqual(client.get("/state").get_json()["step"], 0)
+            self.assertTrue(state["running"])
+            self.assertTrue(state["acceptingCars"])
+            self.assertEqual(state["carLimit"], 0)
+            self.assertIsNone(state["stopReason"])
+            for _ in range(10):
+                response = client.post("/step")
+                self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()["carsCreated"], 1)
             response = client.post("/reset", json={"cars": 1})
             self.assertEqual(response.status_code, 200)
             self.assertTrue(response.get_json()["running"])
             self.assertTrue(response.get_json()["acceptingCars"])
+
+    def test_reset_accepts_large_car_limits_but_rejects_values_above_500(self):
+        client = app.test_client()
+        response = client.post("/reset", json={"cars": 500})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["carLimit"], 500)
+
+        response = client.post("/reset", json={"cars": 501})
+        self.assertEqual(response.status_code, 400)
 

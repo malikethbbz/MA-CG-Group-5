@@ -50,22 +50,22 @@ El viaje promedio cuenta las activaciones desde que aparece el carro hasta que
 llega, incluyendo esperas; solo considera los carros que ya llegaron. Las
 métricas se reinician al reiniciar la simulación.
 
-El modelo intenta agregar un carro cada 10 pasos desde el mismo punto de inicio.
-Al alcanzar el límite de carros, o si ese punto está ocupado al intentar añadir
-uno, la simulación deja de agregar vehículos. Los carros que
-siguen activos continúan hasta llegar a sus destinos y entonces la simulación
-se detiene. Si se configura el límite en cero, comienza detenida. Si los carros
-quedan bloqueados indefinidamente, no se puede garantizar que termine sola;
-puedes usar **Reiniciar**.
-
-Esta decisión deja terminar los viajes tras cerrar la generación; si la materia
-exige detener todo inmediatamente cuando no se puede añadir un carro, hay que
-confirmar esa interpretación antes de entregar.
+El modelo intenta agregar un carro cada 10 pasos desde el mismo punto de inicio,
+`(3, 30)`. Todos los carros comparten esa entrada. Al alcanzar el límite, la
+simulación deja de generar vehículos y permite que los activos lleguen a su
+destino. El límite admite hasta 500 carros; con cero, la generación continúa sin
+límite hasta que la entrada no esté disponible. Después de cerrar la generación,
+la simulación se detiene cuando todos los carros llegan. Si los carros quedan
+bloqueados indefinidamente, no se puede garantizar que termine sola; puedes usar
+**Reiniciar**.
 
 La vista usa los modelos Voltaro, Metro Cab y Saka Tower de `modelos3d`, con
-ruedas que giran durante el movimiento. La torre está cerca del centro, sobre
-cuatro celdas de edificio del mapa, sin bloquear calles. Los destinos usan
-geometría sencilla de WebGL. La patrulla, el
+ruedas que giran durante el movimiento. También incluye los edificios Nodo
+Vértice, Bloque Colmena y Plaza Zenit, con sus capas de cuerpo y brillo. Se
+alternan con los edificios del paquete local cuando está disponible; si falta,
+se conservan los modelos nuevos y el fallback sencillo. La torre está cerca del
+centro, sobre cuatro celdas de edificio del mapa, sin bloquear calles. Los
+destinos usan geometría sencilla de WebGL. La patrulla, el
 Rapier y la ambulancia aún no tienen agentes correspondientes.
 
 Para mostrar los edificios adicionales, descomprime el paquete OBJ adquirido
@@ -107,10 +107,11 @@ para ejecutar la vista.
 `TC2008B/BaseProject/TrafficBackend/city_files/2025_base.txt`: 36 columnas por
 35 filas, sin alterar sus símbolos.
 
-`CityModel.road_graph` es un grafo dirigido. La flecha de cada celda determina
-la dirección en que el carro sale de ella; al entrar a una celda con otra flecha,
-puede seguir por esa nueva dirección. Así se conservan los sentidos de las
-calles y se permiten los giros del mapa.
+`CityModel.road_graph` es un grafo dirigido. Una conexión debe respetar el
+sentido de la calle de origen y el de destino; se permiten los cambios laterales
+que no cruzan contra el flujo ni entran al carril opuesto. Seguir recto cuesta
+1 y cambiar lateralmente 1.5, por lo que las rutas de menor costo aprovechan
+distintas calles interiores sin dar preferencia a rodear todo el perímetro.
 
 Como el mapa de texto solo permite un carácter por celda, las direcciones de
 los semáforos se infieren de las flechas vecinas. Las coordenadas
@@ -122,9 +123,10 @@ Los semáforos originales conservan sus ciclos independientes. Por eso
 `city_files/traffic_light_groups.json` está vacío: no se agregaron fases que no
 estén indicadas por el mapa del profesor.
 
-`model.find_route(inicio, destino)` devuelve una ruta más corta en coordenadas
-Mesa `(x, y)`. Si no existe, NetworkX reporta `NetworkXNoPath`. Al aparecer, cada
-carro recibe un destino alcanzable y sigue una ruta más corta; espera si la
+`model.find_route(inicio, destino)` devuelve una ruta de menor costo en
+coordenadas Mesa `(x, y)`. Si no existe, NetworkX reporta `NetworkXNoPath`. Al
+aparecer, cada carro recibe un destino alcanzable y sigue una ruta de menor
+costo; espera si la
 siguiente celda está ocupada o tiene un semáforo en rojo. Antes de entrar a un
 cruce de cuatro celdas señalado, comprueba que esté libre y que su ruta hasta la
 salida esté despejada; mientras lo atraviesa, reserva esa salida para poder
@@ -133,10 +135,11 @@ busca una ruta alternativa que evite las celdas ocupadas. Si no existe, sigue
 esperando y vuelve a intentar. Los semáforos se respetan también en la ruta
 nueva. Desaparece solo al llegar a su
 destino. Cada carro nuevo recibe al azar un destino diferente al del carro
-anterior. Todos los carros salen del mismo punto, `(3, 30)`. Para respetar el
-mapa, cada `D` representa el destino fuera de la calle: el carro llega a una
-celda de calle adyacente y se retira. Desde la entrada son alcanzables cuatro
-destinos; solo esos se asignan. Este mecanismo no garantiza eliminar toda
+anterior. Todos los carros salen del mismo punto, `(3, 30)`. Los cambios de
+carril legales conectan destinos interiores y perimetrales; más de un tercio de
+las rutas de menor costo atraviesa el centro del mapa. Para respetar el mapa,
+cada `D` representa el destino fuera de la calle: el carro llega a una celda de
+calle adyacente y se retira. Este mecanismo no garantiza eliminar toda
 congestión.
 
 Para comprobar las rutas:

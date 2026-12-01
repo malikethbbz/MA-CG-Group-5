@@ -5,7 +5,17 @@ import networkx as nx
 from mesa import Model
 from mesa.discrete_space import OrthogonalMooreGrid
 
-from .agent import Car, Destination, DIRECTION_OFFSETS, Obstacle, Road, Traffic_Light
+from .agent import (
+    Car,
+    Destination,
+    DIRECTION_OFFSETS,
+    Obstacle,
+    Road,
+    SIDEWAYS_COST,
+    STRAIGHT_COST,
+    Traffic_Light,
+    is_legal_move,
+)
 
 
 class CityModel(Model):
@@ -44,8 +54,8 @@ class CityModel(Model):
         self.traffic_wait_steps = 0
         self.signal_wait_steps = 0
         self.intersection_wait_steps = 0
-        self.accepting_cars = N > 0
-        self.stop_reason = None if self.accepting_cars else "limit"
+        self.accepting_cars = True
+        self.stop_reason = None
         self.spawn_interval = 10
         self._next_spawn_point = 0
         self._last_destination = None
@@ -172,7 +182,7 @@ class CityModel(Model):
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
-        """Connect each road cell to its permitted outgoing neighbor."""
+        """Connect legal forward and sideways moves between neighboring road cells."""
         graph = nx.DiGraph()
 
         for cell in self.grid.all_cells.cells:
@@ -188,12 +198,24 @@ class CityModel(Model):
             )
 
         for point, data in graph.nodes(data=True):
-            for direction, (dx, dy) in DIRECTION_OFFSETS.items():
-                if direction not in data["directions"]:
+            for move in DIRECTION_OFFSETS.values():
+                neighbor = (point[0] + move[0], point[1] + move[1])
+                if neighbor not in graph:
                     continue
-                neighbor = (point[0] + dx, point[1] + dy)
-                if neighbor in graph:
-                    graph.add_edge(point, neighbor)
+                legal_pairs = [
+                    (from_direction, to_direction)
+                    for from_direction in data["directions"]
+                    for to_direction in graph.nodes[neighbor]["directions"]
+                    if is_legal_move(move, from_direction, to_direction)
+                ]
+                if legal_pairs:
+                    cost = min(
+                        STRAIGHT_COST
+                        if move == DIRECTION_OFFSETS[from_direction]
+                        else SIDEWAYS_COST
+                        for from_direction, _ in legal_pairs
+                    )
+                    graph.add_edge(point, neighbor, weight=cost)
 
         destination_cells = {
             cell.coordinate
@@ -223,7 +245,7 @@ class CityModel(Model):
         if avoid:
             graph = graph.copy()
             graph.remove_nodes_from(set(avoid) - {start})
-        return nx.shortest_path(graph, source=start, target=destination)
+        return nx.shortest_path(graph, source=start, target=destination, weight="weight")
 
     def exit_reserved(self, position, exclude=None):
         for car in self.agents:
@@ -291,7 +313,7 @@ class CityModel(Model):
             if not self._spawn_car():
                 self.accepting_cars = False
                 self.stop_reason = "spawn_blocked"
-            elif self.cars_created >= self.num_agents:
+            elif self.num_agents and self.cars_created >= self.num_agents:
                 self.accepting_cars = False
                 self.stop_reason = "limit"
 
