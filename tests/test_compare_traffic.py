@@ -7,7 +7,7 @@ from traffic_base.model import CityModel
 
 class CompareTrafficTests(unittest.TestCase):
     def test_baseline_and_crossing_rule_reject_an_occupied_next_cell(self):
-        model = CityModel(0)
+        model = CityModel(100)
         start = model.spawn_points[0]
         destination = model.reachable_destinations[start][0]
         car = Car(model, model.grid[start], destination)
@@ -17,13 +17,13 @@ class CompareTrafficTests(unittest.TestCase):
         self.assertEqual(next_cell_only(car, next_position), "traffic")
 
     def test_comparison_uses_same_trip_demand(self):
-        baseline = run_trial(1, crossing_rule=False, cars=2)
-        improved = run_trial(1, crossing_rule=True, cars=2)
+        baseline = run_trial(1, crossing_rule=False, duration_steps=10)
+        improved = run_trial(1, crossing_rule=True, duration_steps=10)
         self.assertFalse(baseline.running)
         self.assertFalse(improved.running)
         self.assertEqual(baseline.demand, improved.demand)
-        self.assertEqual(baseline.cars_arrived, 2)
-        self.assertEqual(improved.cars_arrived, 2)
+        self.assertEqual(baseline.cars_arrived, 4)
+        self.assertEqual(improved.cars_arrived, 4)
 
 
 if __name__ == "__main__":

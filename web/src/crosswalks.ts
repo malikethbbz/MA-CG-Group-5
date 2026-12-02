@@ -10,7 +10,7 @@ export function findCrosswalks(map: string[], intersections: IntersectionDirecti
   const key = (row: number, column: number) => `${row},${column}`;
   const isRoad = (row: number, column: number) =>
     row >= 0 && row < height && column >= 0 && column < width &&
-    map[row][column] !== undefined && map[row][column] !== "#";
+    map[row][column] !== undefined && map[row][column] !== "#" && map[row][column] !== "A";
   const intersectionCells = new Set(
     intersections
       .filter(({ x, y }) => isRoad(height - 1 - y, x))

@@ -4,9 +4,10 @@ import { findCrosswalks } from "./crosswalks.ts";
 import { createCyberStreets } from "./cyber-streets.ts";
 import { fillMissingNormals } from "./normals.ts";
 import { cubeNormals, cubeVertices } from "./cube.ts";
-import { vertexShaderSource, fragmentShaderSource } from "./phong-shaders.ts";
+import { vertexShaderSource, fragmentShaderSource, MAX_SIGNAL_LIGHTS } from "./phong-shaders.ts";
 import { createCarRoutes, routeStyle } from "./car-routes.ts";
-import { findGlorieta, glorietaBoxes, type GlorietaArea, type GlorietaBox } from "./glorieta.ts";
+import { drawHeatmap, drawHeatmapExport } from "./heatmap.ts";
+import { findGlorieta, glorietaBoxes, GLORIETA_TOWER_BASE, type GlorietaArea, type GlorietaBox } from "./glorieta.ts";
 import intersectionDirections from "../../city_files/intersections.json";
 import models from "../../modelos3d/modelos/modelos.json";
 import voltaroObj from "../../modelos3d/modelos/vehiculos/car_voltaro.obj?raw";
@@ -43,6 +44,7 @@ type CityState = {
   width: number;
   height: number;
   map: string[];
+  heatmap: number[][];
   step: number;
   cars: Car[];
   obstacles: Position[];
@@ -55,10 +57,10 @@ type CityState = {
   trafficLights: TrafficLight[];
   spawnInterval: number;
   averageTripSteps: number | null;
-  carLimit: number;
+  durationSteps: number;
   running: boolean;
   acceptingCars: boolean;
-  stopReason: "limit" | "spawn_blocked" | null;
+  stopReason: "duration" | "spawn_blocked" | null;
 };
 
 const api = "http://127.0.0.1:8586";
@@ -83,7 +85,18 @@ function getWebGL2Context(target: HTMLCanvasElement): WebGL2RenderingContext {
   return context;
 }
 
+function getHeatmapContext(target: HTMLCanvasElement): CanvasRenderingContext2D {
+  const context = target.getContext("2d");
+  if (!context) throw new Error("No se pudo crear el mapa de calor 2D.");
+  return context;
+}
+
 const canvas = getElement<HTMLCanvasElement>("#city-canvas");
+const heatmapCanvas = getElement<HTMLCanvasElement>("#heatmap-canvas");
+const heatmapContext = getHeatmapContext(heatmapCanvas);
+const heatmapInfo = getElement<HTMLElement>("#heatmap-info");
+const heatmapError = getElement<HTMLElement>("#heatmap-error");
+const downloadHeatmapButton = getElement<HTMLButtonElement>("#download-heatmap");
 const statusText = getElement<HTMLElement>("#status");
 const errorText = getElement<HTMLElement>("#error-message");
 const assetText = getElement<HTMLElement>("#asset-message");
@@ -91,8 +104,7 @@ const routeList = getElement<HTMLUListElement>("#route-list");
 const playButton = getElement<HTMLButtonElement>("#play-button");
 const stepButton = getElement<HTMLButtonElement>("#step-button");
 const resetButton = getElement<HTMLButtonElement>("#reset-button");
-const cameraResetButton = getElement<HTMLButtonElement>("#camera-reset");
-const carCount = getElement<HTMLInputElement>("#car-count");
+const durationInput = getElement<HTMLInputElement>("#duration-steps");
 const spawnIntervalInput = getElement<HTMLInputElement>("#spawn-interval");
 const gl = getWebGL2Context(canvas);
 
@@ -138,9 +150,13 @@ const normalMatrixUniform = gl.getUniformLocation(program, "u_normalMat");
 const viewPositionUniform = gl.getUniformLocation(program, "u_viewWorldPosition");
 const emissiveUniform = gl.getUniformLocation(program, "u_emissive");
 const colorUniform = gl.getUniformLocation(program, "u_color");
+const signalLightCountUniform = gl.getUniformLocation(program, "u_signalLightCount");
+const signalPositionsUniform = gl.getUniformLocation(program, "u_signalPositions[0]");
+const signalColorsUniform = gl.getUniformLocation(program, "u_signalColors[0]");
 if (positionAttribute < 0 || normalAttribute < 0 || colorAttribute < 0 || texCoordAttribute < 0 ||
     matrixUniform === null || worldUniform === null || normalMatrixUniform === null ||
-    viewPositionUniform === null || emissiveUniform === null || colorUniform === null) {
+    viewPositionUniform === null || emissiveUniform === null || colorUniform === null ||
+    signalLightCountUniform === null || signalPositionsUniform === null || signalColorsUniform === null) {
   throw new Error("No se encontraron atributos o uniformes requeridos en WebGL.");
 }
 
@@ -265,6 +281,7 @@ gl.enable(gl.DEPTH_TEST);
 gl.disable(gl.CULL_FACE);
 
 let state: CityState | null = null;
+let heatmapMaximum = 0;
 let playing = false;
 let busy = false;
 let lastTick = 0;
@@ -294,12 +311,6 @@ const colors = {
   signalGreen: [0.05, 1, 0.36, 1],
 };
 
-// Mesa's (dx, dy) for each direction a car can face; the diagonals are the glorieta's corners
-const carHeadings: Record<string, [number, number]> = {
-  Right: [1, 0], Left: [-1, 0], Up: [0, 1], Down: [0, -1],
-  UpLeft: [-1, 1], UpRight: [1, 1], DownLeft: [-1, -1], DownRight: [1, -1],
-};
-
 function cellPosition(x: number, y: number): [number, number] {
   if (!state) return [0, 0];
   return [x - (state.width - 1) / 2, (state.height - 1) / 2 - y];
@@ -318,9 +329,9 @@ function drawCube(viewProjection: Mat4, x: number, y: number, z: number, sx: num
   drawBox(viewProjection, { world, color, emissive });
 }
 
-// A cube of the shared ±1 vertex buffer placed by a full world matrix
 function drawBox(viewProjection: Mat4, { world, color, emissive }: GlorietaBox): void {
-  gl.uniformMatrix4fv(matrixUniform, false, M4.multiply(viewProjection, world));
+  const worldViewProjection = M4.multiply(viewProjection, world);
+  gl.uniformMatrix4fv(matrixUniform, false, worldViewProjection);
   gl.uniformMatrix4fv(worldUniform, false, world);
   gl.uniformMatrix4fv(normalMatrixUniform, false, M4.transpose(M4.inverse(world)));
   gl.uniform1i(emissiveUniform, emissive ? 1 : 0);
@@ -339,6 +350,7 @@ function drawBox(viewProjection: Mat4, { world, color, emissive }: GlorietaBox):
 }
 
 function drawTrafficSignalHead(viewProjection: Mat4, x: number, z: number, green: boolean): void {
+  // Construir el poste y las luces emisivas del semáforo.
   drawCube(viewProjection, x, 0.54, z, 0.055, 0.52, 0.055, colors.signalPole);
   drawCube(viewProjection, x, 1.2, z, 0.22, 0.45, 0.12, colors.signalHousing);
   drawCube(
@@ -397,15 +409,34 @@ function render(): void {
     const viewProjection = M4.multiply(projection, view);
     gl.useProgram(program);
     gl.uniform3fv(viewPositionUniform, eye);
+    // Las posiciones y colores iluminan las superficies cercanas a cada semáforo.
+    const signalHeads = state.trafficLights.flatMap(light => [
+      { position: cellPosition(light.x + 0.15, light.y + 0.65), green: light.phase === "east_west" },
+      { position: cellPosition(light.x + 0.85, light.y + 0.35), green: light.phase === "north_south" },
+    ]);
+    if (signalHeads.length > MAX_SIGNAL_LIGHTS) {
+      throw new Error(`La vista admite hasta ${MAX_SIGNAL_LIGHTS} luces de semáforo.`);
+    }
+    const signalPositions = new Float32Array(MAX_SIGNAL_LIGHTS * 3);
+    const signalColors = new Float32Array(MAX_SIGNAL_LIGHTS * 3);
+    signalHeads.forEach(({ position: [x, z], green }, index) => {
+      signalPositions.set([x, green ? 0.92 : 1.48, z], index * 3);
+      signalColors.set((green ? colors.signalGreen : colors.signalRed).slice(0, 3), index * 3);
+    });
+    gl.uniform1i(signalLightCountUniform, signalHeads.length);
+    gl.uniform3fv(signalPositionsUniform, signalPositions);
+    gl.uniform3fv(signalColorsUniform, signalColors);
     drawCube(viewProjection, 0, -0.28, 0, state.width / 2, 0.08, state.height / 2, colors.ground);
     if (streets) drawMesh(streets, viewProjection, M4.identity(), [1, 1, 1, 1]);
+    // Dibujar la glorieta sin colocar edificios en su isla.
     for (const piece of glorietaPieces) drawBox(viewProjection, piece);
+    // Dibujar las rutas que los carros tienen pendientes.
     if (carRoutes) drawMesh(carRoutes, viewProjection, M4.identity(), [1, 1, 1, 1]);
+    // Colocar edificios en las celdas marcadas con # en el mapa.
     for (let row = 0; row < state.height; row++) {
       for (let column = 0; column < state.width; column++) {
         const symbol = state.map[row][column];
         const [x, z] = cellPosition(column, state.height - row - 1);
-        // The glorieta's island is a plaza, not buildings
         if (glorieta?.island.has(`${row},${column}`)) continue;
         if (symbol === "#") {
           const buildingBase = -0.0038;
@@ -413,7 +444,7 @@ function render(): void {
           if (sidewalk) {
             drawMesh(sidewalk, viewProjection, M4.translation(V3.create(x, buildingBase, z)), [1, 1, 1, 1]);
           }
-          if ((row === towerSite.row || row === towerSite.row + 1) &&
+          if (!glorieta && (row === towerSite.row || row === towerSite.row + 1) &&
               (column === towerSite.column || column === towerSite.column + 1)) {
             continue;
           }
@@ -444,22 +475,24 @@ function render(): void {
       }
     }
 
-    const [towerX, towerZ] = cellPosition(
-      towerSite.column + 0.5,
-      state.height - towerSite.row - 1.5,
+    const [towerX, towerZ] = glorieta
+      ? [glorieta.monument.x, glorieta.monument.z]
+      : cellPosition(towerSite.column + 0.5, state.height - towerSite.row - 1.5);
+    // La torre Arasaka es el elemento central de la glorieta.
+    const towerWorld = M4.multiply(
+      M4.translation(V3.create(towerX, glorieta ? GLORIETA_TOWER_BASE : -0.0038, towerZ)),
+      M4.scale(V3.create(glorieta ? 1.5 : 1, glorieta ? 1.5 : 1, glorieta ? 1.5 : 1)),
     );
-    const towerWorld = M4.translation(V3.create(towerX, -0.0038, towerZ));
     for (const mesh of meshes.tower) drawMesh(mesh, viewProjection, towerWorld, [1, 1, 1, 1]);
 
-    for (const light of state.trafficLights) {
-      const horizontalGreen = light.phase === "east_west";
-      const verticalGreen = light.phase === "north_south";
-      const [horizontalX, horizontalZ] = cellPosition(light.x + 0.15, light.y + 0.65);
-      const [verticalX, verticalZ] = cellPosition(light.x + 0.85, light.y + 0.35);
-      drawTrafficSignalHead(viewProjection, horizontalX, horizontalZ, horizontalGreen);
-      drawTrafficSignalHead(viewProjection, verticalX, verticalZ, verticalGreen);
+
+    // Dibujar las luces de tráfico
+
+    for (const { position: [x, z], green } of signalHeads) {
+      drawTrafficSignalHead(viewProjection, x, z, green);
     }
 
+    // Animar los carros entre la posición anterior y la posición de Mesa.
     for (const car of state.cars) {
       const animation = animations.get(car.id);
       const progress = animation ? Math.min((performance.now() - animation.started) / animationDuration, 1) : 1;
@@ -472,16 +505,21 @@ function render(): void {
       drawCube(viewProjection, markerX, 0.48, markerZ, 0.02, 0.52, 0.02, style.color, true);
       drawCube(viewProjection, markerX, 1.06, markerZ, 0.09, 0.09, 0.09, style.color, true);
       drawCube(viewProjection, x, 0.36, z, 0.065, 0.045, 0.065, style.color, true);
-      const heading = carHeadings[car.direction];
-      if (heading === undefined) throw new Error(`Dirección de carro desconocida: ${car.direction}`);
-      // The car models face +z; Mesa's y grows the other way from the scene's z
+      const headings: Record<string, [number, number]> = {
+        Right: [1, 0], Left: [-1, 0], Up: [0, 1], Down: [0, -1],
+        UpLeft: [-1, 1], UpRight: [1, 1], DownLeft: [-1, -1], DownRight: [1, -1],
+      };
+      const heading = headings[car.direction];
+      if (!heading) throw new Error(`Dirección de carro desconocida: ${car.direction}`);
       const rotation = Math.atan2(heading[0], -heading[1]);
+      // Usar matrices para posicionar y orientar el carro.
       const world = M4.multiply(M4.translation(V3.create(x, -0.035, z)), M4.rotationY(rotation));
       const isTaxi = Number(car.id) % 2 === 0;
       const carMeshes = isTaxi ? meshes.taxi : meshes.voltaro;
       for (const mesh of carMeshes) drawMesh(mesh, viewProjection, world, colors.car);
       const wheelSpec = isTaxi ? models.car_metro_cab.ruedas : models.car_voltaro.ruedas;
       const wheelAngle = animation ? animation.wheelAngle + animation.distance * progress / wheelSpec.radio : 0;
+      // Girar cada rueda con una matriz según la distancia recorrida.
       for (const offset of wheelSpec.posiciones) {
         const wheelTransform = M4.multiply(
           M4.translation(V3.create(offset[0], offset[1], offset[2])),
@@ -495,14 +533,18 @@ function render(): void {
 }
 
 function showState(nextState: CityState): void {
+  const firstState = state === null;
   if (!state || state.map.join("\n") !== nextState.map.join("\n")) {
-    if (![0, 1].every(row => [0, 1].every(column =>
+    glorieta = findGlorieta(nextState.map);
+    if (nextState.map.some(row => row.includes("A")) && !glorieta) {
+      throw new Error("No se pudo identificar la isla de la glorieta.");
+    }
+    if (!glorieta && ![0, 1].every(row => [0, 1].every(column =>
       nextState.map[towerSite.row + row]?.[towerSite.column + column] === "#"))) {
       throw new Error("La torre necesita cuatro celdas de edificio en su sitio.");
     }
-    roadLayout = findCrosswalks(nextState.map, intersectionDirections);
-    glorieta = findGlorieta(nextState.map);
     glorietaPieces = glorieta ? glorietaBoxes(glorieta) : [];
+    roadLayout = findCrosswalks(nextState.map, intersectionDirections);
     const geometry = createCyberStreets(nextState.map, roadLayout.crossings, roadLayout.intersections);
     if (streets) {
       gl.deleteBuffer(streets.positions);
@@ -515,6 +557,7 @@ function showState(nextState: CityState): void {
   if (!state || state.width !== nextState.width || state.height !== nextState.height) {
     resetCamera(nextState.width, nextState.height);
   }
+  // Actualizar la geometría de las rutas a partir del estado recibido.
   const routeGeometry = createCarRoutes(nextState.cars, nextState.width, nextState.height);
   if (carRoutes) {
     gl.deleteBuffer(carRoutes.positions);
@@ -543,6 +586,14 @@ function showState(nextState: CityState): void {
     }
   }
   state = nextState;
+  if (firstState) {
+    durationInput.value = String(state.durationSteps);
+    spawnIntervalInput.value = String(state.spawnInterval);
+  }
+  // Mapa de calor: dibujar los conteos actualizados que envía Mesa.
+  heatmapMaximum = drawHeatmap(heatmapContext, state.map, state.heatmap);
+  heatmapInfo.textContent = `Máximo: ${heatmapMaximum} visitas.`;
+  downloadHeatmapButton.disabled = false;
   const entries = state.cars.map(car => {
     const item = document.createElement("li");
     const swatch = document.createElement("i");
@@ -561,8 +612,7 @@ function showState(nextState: CityState): void {
   routeList.replaceChildren(...entries);
   document.querySelector("#step-count")!.textContent = String(state.step);
   document.querySelector("#active-cars")!.textContent = String(state.cars.length);
-  document.querySelector("#created-cars")!.textContent =
-    `${state.carsCreated} / ${state.carLimit || "sin límite"}`;
+  document.querySelector("#created-cars")!.textContent = String(state.carsCreated);
   document.querySelector("#arrived-cars")!.textContent = String(state.carsArrived);
   document.querySelector("#traffic-wait")!.textContent = String(state.trafficWaitSteps);
   document.querySelector("#intersection-wait")!.textContent = String(state.intersectionWaitSteps);
@@ -577,11 +627,13 @@ function showState(nextState: CityState): void {
   stepButton.disabled = busy || !state.running;
   statusText.textContent = !state.running ? "Simulación terminada"
     : state.acceptingCars ? "Conectado a Mesa"
-    : state.stopReason === "spawn_blocked" ? "Sin espacio · terminando carros" : "Terminando carros";
+    : state.stopReason === "spawn_blocked" ? "Sin espacio · terminando carros"
+    : "Generación terminada · carros en camino";
   errorText.textContent = "";
 }
 
 async function requestState(path: string, method = "GET", body?: object): Promise<void> {
+  // Mapa de calor: obtener de Flask el estado de Mesa y sus conteos.
   const response = await fetch(`${api}${path}`, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
@@ -591,8 +643,9 @@ async function requestState(path: string, method = "GET", body?: object): Promis
   if (!response.ok) {
     throw new ApiResponseError(result.message ?? `Error HTTP ${response.status}`);
   }
-  if (!Array.isArray(result.trafficLights) || typeof result.signalWaitSteps !== "number") {
-    throw new ApiResponseError("Reinicia el servidor Mesa para cargar el estado de los semáforos.");
+  if (!Array.isArray(result.trafficLights) || !Array.isArray(result.heatmap) ||
+      typeof result.durationSteps !== "number") {
+    throw new ApiResponseError("Reinicia el servidor Mesa para cargar el mapa de calor y la duración.");
   }
   showState(result as CityState);
 }
@@ -621,18 +674,48 @@ playButton.addEventListener("click", () => {
 });
 stepButton.addEventListener("click", () => void runRequest("/step"));
 resetButton.addEventListener("click", () => {
-  if (!carCount.checkValidity() || !spawnIntervalInput.checkValidity()) {
-    errorText.textContent = "Revisa el límite (0 a 500) y usa un intervalo entero positivo.";
+  // Aplicar la duración y el intervalo al reiniciar.
+  if (!durationInput.checkValidity() || !spawnIntervalInput.checkValidity()) {
+    errorText.textContent = "Usa una duración y un intervalo de generación enteros positivos.";
     statusText.textContent = "Configuración inválida";
-    (carCount.checkValidity() ? spawnIntervalInput : carCount).reportValidity();
+    (durationInput.checkValidity() ? spawnIntervalInput : durationInput).reportValidity();
     return;
   }
   playing = false;
   playButton.textContent = "Iniciar";
   void runRequest("/reset", "POST", {
-    cars: Number(carCount.value),
+    durationSteps: Number(durationInput.value),
     spawnInterval: Number(spawnIntervalInput.value),
   });
+});
+
+// Mapa de calor: mostrar las coordenadas y visitas de la celda bajo el cursor.
+heatmapCanvas.addEventListener("pointermove", (event) => {
+  if (!state) return;
+  const bounds = heatmapCanvas.getBoundingClientRect();
+  const column = Math.floor((event.clientX - bounds.left) / bounds.width * state.width);
+  const row = Math.floor((event.clientY - bounds.top) / bounds.height * state.height);
+  if (row < 0 || row >= state.height || column < 0 || column >= state.width) return;
+  heatmapInfo.textContent = `Celda (${column}, ${state.height - row - 1}): ${state.heatmap[row][column]} visitas · Máximo: ${heatmapMaximum}.`;
+});
+heatmapCanvas.addEventListener("pointerleave", () => {
+  heatmapInfo.textContent = `Máximo: ${heatmapMaximum} visitas.`;
+});
+
+// Mapa de calor: descargar la imagen PNG del paso actual.
+downloadHeatmapButton.addEventListener("click", () => {
+  if (!state) return;
+  try {
+    const image = document.createElement("canvas");
+    drawHeatmapExport(getHeatmapContext(image), heatmapCanvas, state.step, heatmapMaximum);
+    const link = document.createElement("a");
+    link.download = `mapa-calor-paso-${state.step}.png`;
+    link.href = image.toDataURL("image/png");
+    link.click();
+    heatmapError.textContent = "";
+  } catch (error) {
+    heatmapError.textContent = `No se pudo descargar el mapa: ${error instanceof Error ? error.message : String(error)}`;
+  }
 });
 
 canvas.addEventListener("pointerdown", (event) => {
@@ -671,7 +754,6 @@ canvas.addEventListener("wheel", (event) => {
   zoom = Math.max(7, Math.min(maxZoom, zoom * Math.exp(delta * 0.001)));
   event.preventDefault();
 }, { passive: false });
-cameraResetButton.addEventListener("click", () => resetCamera(state?.width ?? 16, state?.height ?? 16));
 
 window.setInterval(() => {
   if (!playing || busy) return;

@@ -3,31 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090b14" />
+    <meta name="theme-color" content="#f3f4f6" />
     <link rel="stylesheet" href="/css/style.css" />
     <title>Cyberpunk City | Vista Mesa + WebGL</title>
   </head>
   <body>
     <header>
-      <div>
-        <p class="eyebrow">TC2008B · SIMULACIÓN MULTIAGENTE</p>
-        <h1>Cyberpunk City</h1>
-      </div>
+      <h1>Cyberpunk City</h1>
       <div class="status">
-        <span class="live-dot"></span>
         <span id="status">Conectando con Mesa…</span>
       </div>
     </header>
     <main>
-      <section class="scene-panel">
-        <canvas id="city-canvas" aria-label="Vista 3D del mapa cyberpunk"></canvas>
-        <div class="scene-help">Arrastra para girar · clic derecho o Shift + arrastrar para mover · rueda para zoom</div>
-      </section>
+      <div class="visualizations">
+        <section class="scene-panel">
+          <canvas id="city-canvas" aria-label="Vista 3D del mapa cyberpunk"></canvas>
+          <div class="scene-help">Arrastra para girar · clic derecho o Shift + arrastrar para mover · rueda para zoom</div>
+        </section>
+        <!-- Mapa de calor: mostrar el canvas, la escala y el botón de descarga. -->
+        <section class="heatmap-panel">
+          <h2>Mapa de calor</h2>
+          <p>Más rojo significa más visitas respecto al nodo más transitado. Pasa el cursor para ver el conteo.</p>
+          <canvas id="heatmap-canvas" aria-label="Mapa 2D de visitas por celda"></canvas>
+          <div class="heatmap-scale"><span>Menos visitas</span><span>Más visitas</span></div>
+          <div class="heatmap-gradient"></div>
+          <p id="heatmap-info" role="status">Máximo: 0 visitas.</p>
+          <p class="heatmap-key">Gris: edificios · Dorado: destinos · Oscuro: calles sin visitas</p>
+          <button id="download-heatmap" type="button" disabled>Descargar mapa (PNG)</button>
+          <p id="heatmap-error" class="error" role="alert"></p>
+        </section>
+      </div>
       <aside>
         <h2>Simulación</h2>
-        <label for="car-count">Límite de carros</label>
-        <input id="car-count" type="number" min="0" max="500" value="8" />
-        <p class="route-help interval-help">8 es el valor inicial; máximo 500, o 0 para sin límite. Se aplica al reiniciar.</p>
+        <label for="duration-steps">Duración de generación (pasos)</label>
+        <input id="duration-steps" type="number" min="1" step="1" value="100" required />
+        <p class="route-help interval-help">Al terminar, los carros activos siguen hasta llegar. Se aplica al reiniciar.</p>
         <label for="spawn-interval">Pasos entre generaciones</label>
         <input id="spawn-interval" type="number" min="1" step="1" value="10" required />
         <p class="route-help interval-help">1 = generar en cada paso. Se aplica al reiniciar.</p>
@@ -36,11 +46,10 @@
           <button id="step-button">Un paso</button>
           <button id="reset-button">Reiniciar</button>
         </div>
-        <button id="camera-reset" class="camera-reset">Restablecer cámara</button>
         <div class="stats">
           <div><span>Paso Mesa</span><strong id="step-count">0</strong></div>
           <div><span>Carros activos</span><strong id="active-cars">0</strong></div>
-          <div><span>Carros creados</span><strong id="created-cars">0 / 8</strong></div>
+          <div><span>Carros creados</span><strong id="created-cars">0</strong></div>
           <div><span>Carros que llegaron</span><strong id="arrived-cars">0</strong></div>
           <div><span>Espera por tráfico</span><strong id="traffic-wait">0</strong></div>
           <div><span>Espera dentro de cruces</span><strong id="intersection-wait">0</strong></div>

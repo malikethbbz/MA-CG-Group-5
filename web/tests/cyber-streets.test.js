@@ -15,7 +15,7 @@ function rectangles(mesh, height) {
 }
 
 test("las calles cubren solo celdas transitables y conservan sus atributos", () => {
-  const mesh = createCyberStreets(["#>#", "#<#"], new Map(), new Set());
+  const mesh = createCyberStreets(["#>#", "#<A"], new Map(), new Set());
   assert.equal(rectangles(mesh, -0.0413).length, 2);
   const vertices = mesh.a_position.data.length / 3;
   assert.equal(mesh.a_color.data.length, vertices * 4);

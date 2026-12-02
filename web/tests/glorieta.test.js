@@ -43,7 +43,7 @@ test("no hay glorieta sin monumento ni cuando el monumento está en una manzana 
   assert.equal(findGlorieta(bigBlock), null);
 });
 
-test("dibuja piso, diamante, flechas y monumento con matrices válidas", () => {
+test("dibuja piso, diamante y flechas con matrices válidas", () => {
   const boxes = glorietaBoxes(findGlorieta(map));
   assert.ok(boxes.length > 20);
   for (const piece of boxes) {

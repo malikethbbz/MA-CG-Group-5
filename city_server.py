@@ -10,7 +10,7 @@ from traffic_base.model import CityModel
 app = Flask(__name__)
 CORS(app, origins=["http://localhost:5174", "http://127.0.0.1:5174"])
 
-city_model = CityModel(8)
+city_model = CityModel()
 
 ASSET_DIRECTORY = Path(__file__).resolve().parent / "modelos3d" / "cyberpunk_city_obj"
 CITY_ASSETS = {
@@ -44,6 +44,7 @@ def city_asset(name):
 
 
 def get_state():
+    # Preparar el estado de Mesa que se envía a la vista WebGL.
     cars = []
     obstacles = []
     destinations = []
@@ -74,6 +75,8 @@ def get_state():
         "width": city_model.width,
         "height": city_model.height,
         "map": city_model.map_rows,
+        # Mapa de calor: enviar los conteos de Mesa a la página.
+        "heatmap": city_model.heatmap,
         "step": city_model.steps,
         "cars": cars,
         "obstacles": obstacles,
@@ -96,7 +99,7 @@ def get_state():
             city_model.completed_trip_steps / city_model.cars_arrived
             if city_model.cars_arrived else None
         ),
-        "carLimit": city_model.num_agents,
+        "durationSteps": city_model.duration_steps,
         "running": city_model.running,
         "acceptingCars": city_model.accepting_cars,
         "stopReason": city_model.stop_reason,
@@ -105,11 +108,13 @@ def get_state():
 
 @app.get("/state")
 def state():
+    # Consultar el estado sin avanzar la simulación.
     return jsonify(get_state())
 
 
 @app.post("/step")
 def step():
+    # Mapa de calor: avanzar Mesa y devolver los conteos actualizados.
     if not city_model.running:
         return jsonify({"message": "La simulación terminó. Reiníciala para volver a avanzar."}), 409
     city_model.step()
@@ -120,13 +125,22 @@ def step():
 def reset():
     global city_model
 
-    try:
-        number_of_cars = int(request.json.get("cars", 8))
-    except (AttributeError, TypeError, ValueError):
-        return jsonify({"message": "The 'cars' value must be an integer."}), 400
+    # Validar la duración y el intervalo elegidos en la interfaz.
+    if isinstance(request.json, dict) and "cars" in request.json:
+        return jsonify({"message": "Usa 'durationSteps' en lugar del límite de carros."}), 400
 
-    if not 0 <= number_of_cars <= 500:
-        return jsonify({"message": "El límite de carros debe estar entre 0 y 500."}), 400
+    try:
+        raw_duration = request.json.get("durationSteps", 100)
+        if isinstance(raw_duration, bool) or not isinstance(
+            raw_duration, (int, str)
+        ):
+            raise ValueError
+        duration_steps = int(raw_duration)
+    except (AttributeError, TypeError, ValueError):
+        return jsonify({"message": "La duración debe ser un entero positivo."}), 400
+
+    if duration_steps < 1:
+        return jsonify({"message": "La duración debe ser un entero positivo."}), 400
 
     try:
         raw_spawn_interval = request.json.get("spawnInterval", 10)
@@ -145,7 +159,8 @@ def reset():
             {"message": "The 'spawnInterval' value must be a positive integer."}
         ), 400
 
-    city_model = CityModel(number_of_cars, spawn_interval=spawn_interval)
+    # Mapa de calor: un modelo nuevo empieza con los conteos en cero.
+    city_model = CityModel(duration_steps, spawn_interval=spawn_interval)
     return jsonify(get_state())
 
 

@@ -11,7 +11,7 @@ from traffic_base.agent import (
 )
 from traffic_base.model import CityModel
 
-# The monument sits in the middle of the glorieta block, at file row 14, column 15
+# The tower sits in the middle of the glorieta block, at file row 14, column 15
 # (both counted from 0; line 15 of the file).
 MONUMENT = (15, 20)
 # The island's cut corners, as (x, y) -> direction of the diagonal road.
@@ -30,7 +30,7 @@ def is_diagonal(move):
 class GlorietaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.model = CityModel(0)
+        cls.model = CityModel(100)
 
     def test_monument_stands_on_the_island_and_off_the_road(self):
         self.assertEqual(self.model.monuments, [MONUMENT])
@@ -96,7 +96,7 @@ class GlorietaTests(unittest.TestCase):
         self.assertGreater(model.cars_arrived, 0)
 
     def test_a_crossing_touching_a_diagonal_road_only_at_a_corner_is_rejected(self):
-        model = CityModel(0)
+        model = CityModel(100)
         crossing_cells = set(model.intersections_by_cell)
 
         def straight_neighbors(cell):
@@ -121,7 +121,7 @@ class GlorietaTests(unittest.TestCase):
             CityModel, "_reject_crossings_next_to_diagonals", side_effect=ValueError("checked")
         ):
             with self.assertRaisesRegex(ValueError, "checked"):
-                CityModel(0)
+                CityModel(100)
 
 
 if __name__ == "__main__":

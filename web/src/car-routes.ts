@@ -20,6 +20,7 @@ export function routeStyle(id: string): { color: number[]; offsetX: number; offs
 }
 
 export function createCarRoutes(cars: RouteCar[], width: number, height: number): ObjArrays {
+  // Crear líneas y flechas para la ruta restante de cada carro.
   const arrays: ObjArrays = {
     a_position: { numComponents: 3, data: [] },
     a_color: { numComponents: 4, data: [] },
@@ -39,7 +40,6 @@ export function createCarRoutes(cars: RouteCar[], width: number, height: number)
       const end = car.route[i + 1];
       const dx = end.x - start.x;
       const dz = start.y - end.y;
-      // Diagonal steps only happen on the corners of the glorieta
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== 1) {
         throw new Error(`La ruta del carro ${car.id} contiene celdas no consecutivas.`);
       }

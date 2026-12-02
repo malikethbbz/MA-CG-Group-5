@@ -1,7 +1,7 @@
 # Cyberpunk City
 
-Vista WebGL conectada al modelo de tráfico de Mesa, con el mapa oficial de
-36 por 35 celdas de TC2008B.
+Vista WebGL conectada al modelo de tráfico de Mesa, basada en el mapa de
+36 por 35 celdas de TC2008B, adaptado para incluir la glorieta.
 
 ## Ejecutar
 
@@ -33,10 +33,9 @@ npm run dev
 ```
 
 Abre <http://127.0.0.1:5174/>. Usa **Iniciar** para avanzar automáticamente,
-**Un paso** para avanzar una vez y **Reiniciar** para cambiar la cantidad de
-carros. Arrastra la escena para girar y usa la rueda del ratón para acercar o
-alejar. Usa clic derecho o **Shift + arrastrar** para desplazar la vista;
-**Restablecer cámara** vuelve a la posición inicial.
+**Un paso** para avanzar una vez y **Reiniciar** para aplicar la duración y el
+intervalo de generación. Arrastra la escena para girar y usa la rueda del ratón para acercar o
+alejar. Usa clic derecho o **Shift + arrastrar** para desplazar la vista.
 
 Cada carro activo tiene un color que aparece sobre el vehículo, en su ruta y
 en el marcador de su destino. La lista **Rutas activas** muestra ese color y
@@ -55,19 +54,30 @@ de las cuatro esquinas del mapa. El intervalo se configura en **Pasos entre
 generaciones** y se aplica al reiniciar; con `1`, se intenta generar en cada
 paso. Una esquina ocupada se omite; las demás pueden recibir un carro en ese
 mismo paso. Si las cuatro esquinas están ocupadas temporalmente, se vuelve a
-intentar en el siguiente intervalo. Al alcanzar el límite, la simulación deja
-de generar vehículos y permite que los activos lleguen a su destino. El límite
-admite hasta 500 carros; con cero, es ilimitado. Después de cerrar la
-generación, la simulación se detiene cuando todos los carros llegan. Si los
-carros quedan bloqueados indefinidamente, no se puede garantizar que termine
-sola; puedes usar **Reiniciar**.
+intentar en el siguiente intervalo. La **Duración de generación** indica
+cuántos pasos se permiten nuevas entradas (100 por defecto). Se intenta
+generar también en el último paso si coincide con el intervalo. Si la duración
+es menor que el intervalo, no se generan carros. Tras ese periodo dejan de
+aparecer carros, pero los activos continúan hasta llegar; por ello el paso final
+puede superar la duración configurada. Si los carros quedan bloqueados
+indefinidamente, no se puede garantizar que termine sola; puedes usar
+**Reiniciar**.
+
+Debajo de la vista 3D aparece el **mapa de calor 2D**. Cada vez que un carro
+aparece o entra en una celda, se suma una visita; esperar sin moverse no suma
+visitas. El color va de azul a rojo en relación con la celda más visitada, y
+al pasar el cursor se muestran las coordenadas Mesa y el contador exacto. Los
+conteos se conservan hasta reiniciar la simulación, incluso después de que
+los carros lleguen. El mapa representa tránsito acumulado, no tiempo de espera.
+Usa **Descargar mapa (PNG)** para guardar la imagen del paso actual, con su
+escala de colores y el máximo de visitas.
 
 La vista usa los modelos Voltaro, Metro Cab y Saka Tower de `modelos3d`, con
 ruedas que giran durante el movimiento. También incluye los edificios Nodo
 Vértice, Bloque Colmena y Plaza Zenit, con sus capas de cuerpo y brillo. Se
 alternan con los edificios del paquete local cuando está disponible; si falta,
-se conservan los modelos nuevos y el fallback sencillo. La torre está cerca del
-centro, sobre cuatro celdas de edificio del mapa, sin bloquear calles. Los
+se conservan los modelos nuevos y el fallback sencillo. La torre Arasaka está
+en el centro de la glorieta, sobre su isla y sin bloquear calles. Los
 destinos usan geometría sencilla de WebGL. La patrulla, el
 Rapier y la ambulancia aún no tienen agentes correspondientes.
 
@@ -93,8 +103,10 @@ emisivas y registra sus pasos de espera por separado del tráfico. Las marcas
 crean agentes ni reglas de tráfico.
 
 La vista usa iluminación Phong con luz ambiental, una luz direccional y
-reflejo especular, basada en los ejemplos de iluminación de TC2008B. Los
-materiales emisivos conservan su color; no proyectan luz sobre otros objetos.
+reflejo especular, basada en los ejemplos de iluminación de TC2008B. Además,
+cada foco activo del semáforo ilumina las superficies cercanas con su color
+mediante una luz puntual con atenuación por distancia. Los materiales emisivos
+conservan su color y no hay efecto de halo o bloom.
 
 La textura del piso bajo los edificios proviene del paquete OBJ PSX Cyberpunk
 Neon City en `modelos3d/psx_cyberpunk_neon_city_obj`, dentro de `Textures`.
@@ -107,35 +119,25 @@ para ejecutar la vista.
 
 ## Glorieta
 
-Una manzana cerca del centro, al otro lado de la calle de la torre Saka, es una
-glorieta en forma de diamante con un monumento al estilo del Ángel de la
-Independencia. En el mapa, `A` es el
-monumento y `1` `7` `3` `9` son calles diagonales en las esquinas de la isla
-(`DownLeft`, `UpLeft`, `DownRight`, `UpRight` en `mapDictionary.json`). Los
-carros rodean la isla en un solo sentido por dos carriles y cortan sus
-esquinas en diagonal; el grafo solo permite movimientos diagonales que entran
-o salen de una de esas calles. La vista (`web/src/glorieta.ts`) encuentra la
-isla a partir de `A` y dibuja su piso, el diamante, una línea punteada, una
-flecha por lado con el sentido de giro y el monumento. Los cruces con semáforo
-clasifican cada entrada como norte-sur o este-oeste suponiendo un movimiento
-recto, así que el modelo rechaza un mapa con un cruce junto a una calle
-diagonal, aunque solo la toque en una esquina.
+La glorieta del equipo ocupa una manzana cerca del centro. La celda `A` marca
+la isla donde se coloca la torre Arasaka; las celdas `1`, `7`, `3` y `9`
+representan las calles diagonales en sus esquinas. Los carros rodean la isla
+siguiendo el sentido de los carriles. La vista dibuja la plaza, las marcas y
+la torre con matrices de transformación. Los cruces con semáforo se mantienen
+separados de las calles diagonales.
 
 ## Grafo de calles
 
-`city_files/2026_cyberpunk.txt` conserva la distribución oficial de
-`TC2008B/BaseProject/TrafficBackend/city_files/2025_base.txt`: 36 columnas por
-35 filas. Solo cambian las líneas 14 a 16 del archivo: la manzana de la
-glorieta, que se ensancha al mover dos columnas a la derecha la calle `^^` de
-su lado este.
+`city_files/2026_cyberpunk.txt` parte de
+`TC2008B/BaseProject/TrafficBackend/city_files/2025_base.txt` y conserva sus
+36 columnas por 35 filas. Se modificaron tres filas alrededor de la glorieta
+para ampliar la isla y agregar sus calles diagonales.
 
 `CityModel.road_graph` es un grafo dirigido. Una conexión debe respetar el
 sentido de la calle de origen y el de destino; se permiten los cambios laterales
 que no cruzan contra el flujo ni entran al carril opuesto. Seguir recto cuesta
-1 (también salir de una esquina de la glorieta en su propia diagonal), entrar
-en diagonal a una esquina √2 y cambiar lateralmente 1.5, por lo que las rutas
-de menor costo aprovechan distintas calles interiores sin dar preferencia a
-rodear todo el perímetro.
+1, entrar en diagonal a una esquina cuesta √2 y cambiar lateralmente 1.5, por lo que las rutas de menor costo aprovechan
+distintas calles interiores sin dar preferencia a rodear todo el perímetro.
 
 Como el mapa de texto solo permite un carácter por celda, las direcciones de
 las celdas `S/s` se infieren de las flechas vecinas y se usan únicamente para
@@ -174,8 +176,9 @@ celda:
 .\.venv\Scripts\python.exe -m traffic_base.compare_traffic
 ```
 
-La comparación usa 10 semillas y 20 carros por simulación. Solo incluye pares
-que terminan con los mismos inicios y destinos; muestra esperas dentro de
+La comparación usa 10 semillas y 50 pasos de generación con intervalo 10
+(hasta 20 carros). Solo incluye pares de 20 carros que terminan con los mismos
+inicios y destinos; muestra esperas dentro de
 cruces, esperas por tráfico, duración media de los viajes y pasos totales.
 Ambos casos conservan el mismo mapa y recálculo de rutas.
 Es una prueba de este escenario, no una garantía de mejora en todos los casos.
@@ -183,5 +186,5 @@ Es una prueba de este escenario, no una garantía de mejora en todos los casos.
 Para comprobar la lectura de modelos:
 
 ```powershell
-node --test web\tests\obj-loader.test.js web\tests\crosswalks.test.js web\tests\cyber-streets.test.js web\tests\normals.test.js web\tests\car-routes.test.js
+node --test web\tests\obj-loader.test.js web\tests\crosswalks.test.js web\tests\cyber-streets.test.js web\tests\normals.test.js web\tests\car-routes.test.js web\tests\heatmap.test.js
 ```

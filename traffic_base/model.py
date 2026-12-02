@@ -20,6 +20,7 @@ from .agent import (
     is_legal_move,
 )
 
+# Duración de las fases de los semáforos en pasos de Mesa.
 TRAFFIC_LIGHT_GREEN_STEPS = 10
 TRAFFIC_LIGHT_CLEARANCE_STEPS = 1
 TRAFFIC_LIGHT_CYCLE_STEPS = 2 * (
@@ -28,7 +29,6 @@ TRAFFIC_LIGHT_CYCLE_STEPS = 2 * (
 
 
 def move_cost(move, from_direction):
-    """Straight ahead is cheapest, then a diagonal, then sliding sideways a lane."""
     if move == MOVE_OFFSETS[from_direction]:
         return STRAIGHT_COST
     if move in DIAGONAL_OFFSETS.values():
@@ -39,8 +39,14 @@ def move_cost(move, from_direction):
 class CityModel(Model):
     """Create the Mesa city model from the cyberpunk character map."""
 
-    def __init__(self, N, seed=42, spawn_interval=10):
+    def __init__(self, duration_steps=100, seed=42, spawn_interval=10):
         super().__init__(seed=seed)
+        if (
+            isinstance(duration_steps, bool)
+            or not isinstance(duration_steps, int)
+            or duration_steps < 1
+        ):
+            raise ValueError("duration_steps must be a positive integer.")
         if (
             isinstance(spawn_interval, bool)
             or not isinstance(spawn_interval, int)
@@ -48,6 +54,7 @@ class CityModel(Model):
         ):
             raise ValueError("spawn_interval must be a positive integer.")
 
+        # Cargar el mapa oficial, el diccionario y las coordenadas de cruces.
         city_files = Path(__file__).resolve().parent.parent / "city_files"
         dictionary_path = city_files / "mapDictionary.json"
         map_path = city_files / "2026_cyberpunk.txt"
@@ -67,7 +74,10 @@ class CityModel(Model):
             raise ValueError("Every map row must have the same width.")
         special_roads = self._infer_special_roads(map_rows, data_dictionary)
 
-        self.num_agents = N
+        # La duración limita la generación, no la cantidad total de carros.
+        self.duration_steps = duration_steps
+        # Mapa de calor: guardar en memoria las visitas de cada celda.
+        self.heatmap = [[0] * self.width for _ in range(self.height)]
         self.cars_created = 0
         self.cars_arrived = 0
         self.completed_trip_steps = 0
@@ -83,6 +93,7 @@ class CityModel(Model):
             [self.width, self.height], capacity=100, torus=False
         )
 
+        # Crear calles, obstáculos y destinos a partir de los símbolos del mapa.
         for row_index, row in enumerate(map_rows):
             for column, symbol in enumerate(row):
                 if symbol not in data_dictionary:
@@ -135,6 +146,7 @@ class CityModel(Model):
             if not any(road.direction == direction for road in roads):
                 Road(self, cell, direction)
 
+        # Agrupar las coordenadas elegidas en cruces de cuatro celdas.
         intersection_cells = {(item["x"], item["y"]) for item in intersections}
         self.intersections_by_cell = {}
         for x, y in intersection_cells:
@@ -146,11 +158,11 @@ class CityModel(Model):
                     self.intersections_by_cell[point] = crossing
 
         self._reject_crossings_next_to_diagonals()
-
         self.traffic_light_groups = sorted(
             set(self.intersections_by_cell.values()), key=min
         )
 
+        # Puntos de generación en las cuatro esquinas.
         self.spawn_points = [
             (0, 0),
             (0, self.height - 1),
@@ -161,6 +173,7 @@ class CityModel(Model):
             if not any(isinstance(agent, Road) for agent in self.grid[point].agents):
                 raise ValueError(f"Spawn point {point} must be on a road.")
 
+        # Detectar qué ejes tienen entradas legales para cada semáforo.
         self.road_graph = self._build_road_graph()
         self.traffic_light_axes = {}
         self.traffic_light_offsets = {}
@@ -180,6 +193,7 @@ class CityModel(Model):
             if len(axes) > 1:
                 dual_axis_index += 1
 
+        # Guardar los destinos alcanzables desde cada esquina.
         self.reachable_destinations = {}
         for point in self.spawn_points:
             paths = nx.single_source_shortest_path(self.road_graph, point)
@@ -193,9 +207,8 @@ class CityModel(Model):
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
-        """Connect legal forward and sideways moves between neighboring road cells.
-        Diagonal moves only go into or out of a diagonal road: that is how cars cut
-        the corners of the glorieta."""
+        """Connect legal forward and sideways moves between neighboring road cells."""
+        # Construir el grafo dirigido y asignar costos a cada movimiento legal.
         graph = nx.DiGraph()
 
         for cell in self.grid.all_cells.cells:
@@ -215,6 +228,7 @@ class CityModel(Model):
                 neighbor = (point[0] + move[0], point[1] + move[1])
                 if neighbor not in graph:
                     continue
+                # La glorieta usa diagonales solo en las esquinas de la isla.
                 if move in DIAGONAL_OFFSETS.values() and not (
                     (data["directions"] | graph.nodes[neighbor]["directions"])
                     & DIAGONAL_OFFSETS.keys()
@@ -227,12 +241,10 @@ class CityModel(Model):
                     if is_legal_move(move, from_direction, to_direction)
                 ]
                 if legal_pairs:
-                    cost = min(
-                        move_cost(move, from_direction)
-                        for from_direction, _ in legal_pairs
-                    )
+                    cost = min(move_cost(move, from_direction) for from_direction, _ in legal_pairs)
                     graph.add_edge(point, neighbor, weight=cost)
 
+        # Los carros llegan a una calle adyacente a una D del mapa.
         destination_cells = {
             cell.coordinate
             for cell in self.grid.all_cells.cells
@@ -251,6 +263,7 @@ class CityModel(Model):
 
     def find_route(self, start, destination, avoid=None):
         """Return the shortest route, optionally avoiding occupied road cells."""
+        # NetworkX calcula la ruta de menor costo; puede evitar celdas ocupadas.
         if destination not in self.road_graph:
             raise nx.NodeNotFound(f"Destination {destination} is not a road cell.")
         if not self.road_graph.nodes[destination]["destination"]:
@@ -264,6 +277,7 @@ class CityModel(Model):
         return nx.shortest_path(graph, source=start, target=destination, weight="weight")
 
     def traffic_light_phase(self, crossing):
+        # Alternar ejes verdes y todo-rojo; un solo eje permanece en verde.
         axes = self.traffic_light_axes[crossing]
         if len(axes) == 1:
             return axes[0]
@@ -282,6 +296,7 @@ class CityModel(Model):
         return "all_red"
 
     def signal_allows_move(self, current, next_position):
+        # El semáforo controla la entrada, no impide salir de un cruce.
         crossing = self.intersections_by_cell.get(next_position)
         if crossing is None or current in crossing:
             return True
@@ -293,6 +308,7 @@ class CityModel(Model):
         return phase == axis
 
     def exit_reserved(self, position, exclude=None):
+        # Reservar la salida para un carro que ya está dentro del cruce.
         for car in self.agents:
             if not isinstance(car, Car) or car is exclude:
                 continue
@@ -307,9 +323,7 @@ class CityModel(Model):
         return False
 
     def _reject_crossings_next_to_diagonals(self):
-        """Signalled crossings sort each entry as east-west or north-south, which
-        assumes a straight move, so a diagonal road (a glorieta corner) must not
-        touch one, not even at a corner."""
+        # Los semáforos requieren entradas rectas, no diagonales.
         diagonal_roads = {
             cell.coordinate
             for cell in self.grid.all_cells.cells
@@ -325,6 +339,11 @@ class CityModel(Model):
                         f"Crossing cell {(x, y)} touches the diagonal road "
                         f"{(x + dx, y + dy)}."
                     )
+
+    def record_visit(self, position):
+        # Mapa de calor: sumar una visita y ajustar la coordenada al orden del mapa.
+        x, y = position
+        self.heatmap[self.height - y - 1][x] += 1
 
     @staticmethod
     def _infer_special_roads(map_rows, data_dictionary):
@@ -360,6 +379,7 @@ class CityModel(Model):
 
     def step(self):
         """Advance the model by one step."""
+        # Intentar generar carros en el intervalo y avanzar los agentes.
         if not self.running:
             return
         if self.accepting_cars and self.steps % self.spawn_interval == 0:
@@ -369,9 +389,10 @@ class CityModel(Model):
             ):
                 self.accepting_cars = False
                 self.stop_reason = "spawn_blocked"
-            elif spawned and self.num_agents and self.cars_created >= self.num_agents:
-                self.accepting_cars = False
-                self.stop_reason = "limit"
+
+        if self.accepting_cars and self.steps >= self.duration_steps:
+            self.accepting_cars = False
+            self.stop_reason = "duration"
 
         self.agents.shuffle_do("step")
         if not self.accepting_cars and not any(
@@ -380,10 +401,9 @@ class CityModel(Model):
             self.running = False
 
     def _spawn_car(self):
+        # Generar en esquinas libres y elegir un destino alcanzable al azar.
         added = 0
         for point in self.spawn_points:
-            if self.num_agents and self.cars_created >= self.num_agents:
-                break
             cell = self.grid[point]
 
             if (

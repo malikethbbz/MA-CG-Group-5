@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import networkx as nx
 
@@ -19,7 +20,7 @@ from traffic_base.model import CityModel
 class RouteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.model = CityModel(0)
+        cls.model = CityModel(100)
 
     def test_official_map_dimensions_and_corner_spawns(self):
         self.assertEqual((self.model.width, self.model.height), (36, 35))
@@ -33,11 +34,7 @@ class RouteTests(unittest.TestCase):
                 self.assertTrue(any(
                     isinstance(agent, Road) for agent in self.model.grid[point].agents
                 ))
-        self.assertEqual(
-            (self.model.map_rows[18][17], self.model.map_rows[18][18],
-             self.model.map_rows[19][17], self.model.map_rows[19][18]),
-            ("#", "#", "#", "#"),
-        )
+        self.assertEqual(self.model.map_rows[14][15], "A")
 
     def test_road_edges_follow_both_directions_and_allow_legal_lane_changes(self):
         graph = self.model.road_graph
@@ -56,9 +53,7 @@ class RouteTests(unittest.TestCase):
             expected_cost = min(
                 STRAIGHT_COST
                 if move == MOVE_OFFSETS[from_direction]
-                else DIAGONAL_COST
-                if move in DIAGONAL_OFFSETS.values()
-                else SIDEWAYS_COST
+                else DIAGONAL_COST if move in DIAGONAL_OFFSETS.values() else SIDEWAYS_COST
                 for from_direction, _ in legal_pairs
             )
             self.assertEqual(data["weight"], expected_cost)
@@ -152,7 +147,7 @@ class RouteTests(unittest.TestCase):
                     )
 
     def test_car_waits_for_green_before_entering_a_crossing(self):
-        model = CityModel(0)
+        model = CityModel(100)
         crossing = model.traffic_light_groups[0]
         source, entry = next(
             (source, target)
@@ -219,21 +214,44 @@ class RouteTests(unittest.TestCase):
             if isinstance(car, Car) and car.cell.coordinate == blocked_corner
         )
         self.assertEqual(replacement.cell.coordinate, blocked_corner)
+        x, y = blocked_corner
+        self.assertEqual(model.heatmap[model.height - y - 1][x], 2)
 
-    def test_zero_car_limit_keeps_spawning_across_intervals(self):
-        model = CityModel(0)
+    def test_duration_stops_spawning_and_allows_cars_to_finish(self):
+        model = CityModel(2, spawn_interval=1)
         self.assertTrue(model.running)
         self.assertTrue(model.accepting_cars)
         self.assertIsNone(model.stop_reason)
 
-        for _ in range(model.spawn_interval):
-            model.step()
-
+        model.step()
         self.assertEqual(model.cars_created, 4)
         self.assertTrue(model.accepting_cars)
+        model.step()
+        created_at_end = model.cars_created
+        self.assertGreater(created_at_end, 4)
+        self.assertFalse(model.accepting_cars)
+        self.assertEqual(model.stop_reason, "duration")
+        self.assertTrue(model.running)
+
+        for _ in range(1000):
+            if not model.running:
+                break
+            model.step()
+        self.assertFalse(model.running)
+        self.assertEqual(model.cars_created, created_at_end)
+        self.assertEqual(model.cars_arrived, created_at_end)
+
+    def test_duration_shorter_than_interval_stops_without_spawns(self):
+        model = CityModel(2, spawn_interval=10)
+        model.step()
+        self.assertTrue(model.running)
+        model.step()
+        self.assertFalse(model.running)
+        self.assertEqual(model.stop_reason, "duration")
+        self.assertEqual(model.cars_created, 0)
 
     def test_temporary_spawn_block_retries_after_cars_move(self):
-        model = CityModel(0, spawn_interval=1)
+        model = CityModel(100, spawn_interval=1)
         for point in model.spawn_points:
             destination = model.reachable_destinations[point][0]
             Car(model, model.grid[point], destination)
@@ -246,7 +264,7 @@ class RouteTests(unittest.TestCase):
         self.assertGreater(model.cars_created, 0)
 
     def test_multiple_cars_complete_their_trips(self):
-        model = CityModel(8)
+        model = CityModel(20)
         maximum_active_cars = 0
         for _ in range(1000):
             if not model.running:
@@ -262,6 +280,26 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(model.cars_arrived, 8)
         self.assertGreater(maximum_active_cars, 1)
         self.assertFalse(any(isinstance(agent, Car) for agent in model.agents))
+
+    def test_heatmap_counts_entries_not_waiting_and_keeps_arrival(self):
+        model = CityModel(10)
+        start = model.spawn_points[0]
+        destination = model.reachable_destinations[start][0]
+        car = Car(model, model.grid[start], destination)
+        route = car.route[:]
+        start_row = model.height - start[1] - 1
+        self.assertEqual(model.heatmap[start_row][start[0]], 1)
+
+        with patch.object(car, "_movement_block", return_value="traffic"):
+            car.step()
+        self.assertEqual(sum(map(sum, model.heatmap)), 1)
+
+        for _ in range(len(route) - 1):
+            car.step()
+        self.assertEqual(model.cars_arrived, 1)
+        for x, y in route:
+            self.assertEqual(model.heatmap[model.height - y - 1][x], 1)
+        self.assertEqual(sum(map(sum, model.heatmap)), len(route))
 
     def test_invalid_destinations_are_explicit(self):
         with self.assertRaises(ValueError):

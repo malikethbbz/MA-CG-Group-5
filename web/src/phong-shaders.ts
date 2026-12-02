@@ -1,3 +1,5 @@
+export const MAX_SIGNAL_LIGHTS = 14;
+
 export const vertexShaderSource = `#version 300 es
 in vec3 a_position;
 in vec3 a_normal;
@@ -19,6 +21,7 @@ void main() {
   v_texCoord = a_texCoord;
 }`;
 
+// Iluminación Phong y materiales emisivos para conservar el color de las luces.
 export const fragmentShaderSource = `#version 300 es
 precision highp float;
 in vec3 v_worldPosition;
@@ -28,6 +31,9 @@ in vec2 v_texCoord;
 uniform sampler2D u_texture;
 uniform vec3 u_viewWorldPosition;
 uniform bool u_emissive;
+uniform int u_signalLightCount;
+uniform vec3 u_signalPositions[${MAX_SIGNAL_LIGHTS}];
+uniform vec3 u_signalColors[${MAX_SIGNAL_LIGHTS}];
 out vec4 outColor;
 void main() {
   vec3 material = v_color.a > 2.5 ? texture(u_texture, v_texCoord).rgb : v_color.rgb;
@@ -46,5 +52,16 @@ void main() {
   }
   vec3 ambient = vec3(0.62, 0.64, 0.70);
   vec3 lightColor = vec3(0.38, 0.39, 0.42);
-  outColor = vec4(material * (ambient + diffuse * lightColor) + 0.16 * specular * lightColor, 1.0);
+  vec3 illumination = material * (ambient + diffuse * lightColor) + 0.16 * specular * lightColor;
+  // Luces puntuales con atenuación, como en el ejemplo de iluminación del profesor.
+  for (int i = 0; i < ${MAX_SIGNAL_LIGHTS}; i++) {
+    if (i >= u_signalLightCount) break;
+    vec3 surfaceToLight = u_signalPositions[i] - v_worldPosition;
+    float distanceToLight = length(surfaceToLight);
+    vec3 lightDir = surfaceToLight / max(distanceToLight, 0.0001);
+    float attenuation = 1.0 / (1.0 + 0.4 * distanceToLight + 0.5 * distanceToLight * distanceToLight);
+    float signalDiffuse = max(dot(normal, lightDir), 0.0);
+    illumination += material * u_signalColors[i] * signalDiffuse * attenuation;
+  }
+  outColor = vec4(illumination, 1.0);
 }`;

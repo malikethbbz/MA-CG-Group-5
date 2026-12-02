@@ -8,7 +8,6 @@ DIRECTION_OFFSETS = {
     "Up": (0, 1),
     "Down": (0, -1),
 }
-# Diagonal roads, only on the corners of the glorieta island
 DIAGONAL_OFFSETS = {
     "UpLeft": (-1, 1),
     "UpRight": (1, 1),
@@ -17,6 +16,7 @@ DIAGONAL_OFFSETS = {
 }
 MOVE_OFFSETS = {**DIRECTION_OFFSETS, **DIAGONAL_OFFSETS}
 
+# Costos usados para preferir avanzar recto frente a un cambio lateral.
 STRAIGHT_COST = 1
 DIAGONAL_COST = 2 ** 0.5
 SIDEWAYS_COST = 1.5
@@ -24,6 +24,7 @@ SIDEWAYS_COST = 1.5
 
 def is_legal_move(move, from_direction, to_direction):
     """Reject moves against either road direction or into the opposite lane."""
+    # Comprobar que el movimiento respete los sentidos de las calles.
     from_x, from_y = MOVE_OFFSETS[from_direction]
     to_x, to_y = MOVE_OFFSETS[to_direction]
     if move[0] * from_x + move[1] * from_y < 0:
@@ -36,6 +37,7 @@ def is_legal_move(move, from_direction, to_direction):
 class Car(CellAgent):
     """Vehicle that follows a route to its assigned destination."""
 
+    # Intentar otra ruta después de tres pasos bloqueado por tráfico.
     REROUTE_AFTER = 3
 
     def __init__(self, model, cell, destination):
@@ -55,8 +57,11 @@ class Car(CellAgent):
             direction for direction, offset in MOVE_OFFSETS.items()
             if offset == (dx, dy)
         )
+        # Mapa de calor: contar la celda donde aparece el carro.
+        self.model.record_visit(cell.coordinate)
 
     def step(self):
+        # Decidir si el carro espera, busca otra ruta o avanza.
         self.trip_steps += 1
         next_position = self.route[self.route_index + 1]
         blocked = self._movement_block(next_position)
@@ -89,6 +94,9 @@ class Car(CellAgent):
         )
         self.cell = self.model.grid[next_position]
         self.route_index += 1
+        # Mapa de calor: contar la celda recorrida al avanzar, no al esperar.
+        self.model.record_visit(next_position)
+        # Retirar el carro al llegar y registrar la duración del viaje.
         if next_position == self.destination:
             self.model.cars_arrived += 1
             self.model.completed_trip_steps += self.trip_steps
@@ -100,6 +108,7 @@ class Car(CellAgent):
             self.model.intersection_wait_steps += 1
 
     def _movement_block(self, next_position):
+        # Revisar semáforos, ocupación del cruce y espacio hasta la salida.
         crossing = self.model.intersections_by_cell.get(next_position)
         entering = crossing is not None and self.cell.coordinate not in crossing
         points = [next_position]
@@ -129,6 +138,7 @@ class Car(CellAgent):
         return None
 
     def _reroute(self):
+        # Buscar una ruta alternativa que evite las celdas ocupadas.
         occupied = {
             agent.cell.coordinate
             for agent in self.model.agents
@@ -162,7 +172,7 @@ class Obstacle(FixedAgent):
 
 
 class Monument(FixedAgent):
-    """A landmark in the middle of the glorieta, like Mexico City's Angel of Independence."""
+    """Landmark in the middle of the roundabout."""
 
     def __init__(self, model, cell):
         super().__init__(model)

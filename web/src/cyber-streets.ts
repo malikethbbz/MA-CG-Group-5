@@ -35,7 +35,7 @@ export function createCyberStreets(
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const symbol = map[row][column];
-      if (symbol === "#") continue;
+      if (symbol === "#" || symbol === "A") continue;
       const x = column - (width - 1) / 2;
       const z = row - (height - 1) / 2;
       const key = `${row},${column}`;

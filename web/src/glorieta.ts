@@ -1,8 +1,6 @@
 import { M4, V3, type Mat4 } from "./libs/3d-lib.ts";
 
-// The glorieta: a block of buildings with a monument ("A") in the middle. Mesa drives
-// a one-way ring of two lanes around it and cuts the island's corners diagonally.
-// Its island and inner lane get their own floor, with a paved diamond on top.
+// Glorieta: la celda "A" marca el lugar de la torre en la isla central.
 
 export type GlorietaArea = {
   // Scene position of the island's center, and its half width (x) and half depth (z)
@@ -21,6 +19,7 @@ export type RingArrow = { x: number; z: number; dx: number; dz: number };
 const MAX_ISLAND_CELLS = 25;
 const DASHES_PER_SIDE = 4;
 const FLOOR_TOP = -0.037; // just above the asphalt, below the car route arrows
+export const GLORIETA_TOWER_BASE = FLOOR_TOP + 0.07;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const colors = {
@@ -29,8 +28,6 @@ const colors = {
   curb: [1, 0.25, 0.71, 1],
   dash: [0.91, 0.89, 0.94, 1],
   arrow: [1, 1, 1, 1],
-  stone: [0.81, 0.78, 0.93, 1],
-  gold: [1, 0.76, 0.24, 1],
 };
 
 export function findGlorieta(map: string[]): GlorietaArea | null {
@@ -134,25 +131,6 @@ function arrowBoxes({ x, z, dx, dz }: RingArrow): GlorietaBox[] {
   ];
 }
 
-// An Angel of Independence style column: stepped base, column, golden winged figure
-function monument(area: GlorietaArea, base: number): GlorietaBox[] {
-  const { x, z } = area.monument;
-  const pieces: GlorietaBox[] = [];
-  let y = base;
-  for (const [width, height] of [[0.9, 0.08], [0.7, 0.08], [0.5, 0.1], [0.3, 0.3], [0.12, 3.2]]) {
-    pieces.push(box([x, y + height / 2, z], [width / 2, height / 2, width / 2], colors.stone));
-    y += height;
-  }
-  pieces.push(box([x, y + 0.05, z], [0.12, 0.05, 0.12], colors.gold, true));
-  pieces.push(box([x, y + 0.25, z], [0.045, 0.15, 0.04], colors.gold, true));
-  for (const side of [1, -1]) {
-    const wing = M4.multiply(M4.translation(V3.create(x + side * 0.14, y + 0.3, z)),
-      M4.multiply(M4.rotationZ(side * 0.55), M4.scale(V3.create(0.15, 0.025, 0.015))));
-    pieces.push({ world: wing, color: colors.gold, emissive: true });
-  }
-  return pieces;
-}
-
 export function glorietaBoxes(area: GlorietaArea): GlorietaBox[] {
   const { halfX, halfZ } = area;
   const curbTop = FLOOR_TOP + 0.05;
@@ -165,6 +143,5 @@ export function glorietaBoxes(area: GlorietaArea): GlorietaBox[] {
     ...ringArrows(area).flatMap(arrowBoxes),
     diamond(area, halfX, halfZ, curbTop, 0.05, colors.curb, true),
     diamond(area, 0.85 * halfX, 0.85 * halfZ, plazaTop, 0.07, colors.plaza),
-    ...monument(area, plazaTop),
   ];
 }

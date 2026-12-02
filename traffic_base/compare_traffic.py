@@ -9,8 +9,8 @@ from .model import CityModel
 
 
 class ComparisonCity(CityModel):
-    def __init__(self, cars, seed):
-        super().__init__(cars, seed=seed)
+    def __init__(self, duration_steps, seed):
+        super().__init__(duration_steps, seed=seed)
         self.demand_random = Random(seed)
         self.demand = []
 
@@ -36,8 +36,8 @@ def next_cell_only(car, position):
     return None
 
 
-def run_trial(seed, *, crossing_rule, cars=20, max_steps=1000):
-    model = ComparisonCity(cars, seed)
+def run_trial(seed, *, crossing_rule, duration_steps=50, max_steps=1000):
+    model = ComparisonCity(duration_steps, seed)
     movement = nullcontext() if crossing_rule else patch.object(Car, "_movement_block", next_cell_only)
     reservation = nullcontext() if crossing_rule else patch.object(CityModel, "exit_reserved", return_value=False)
     with movement, reservation:
