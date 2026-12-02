@@ -37,6 +37,8 @@ def is_legal_move(move, from_direction, to_direction):
 class Car(CellAgent):
     """Vehicle that follows a route to its assigned destination."""
 
+    kind = "car"
+
     # Intentar otra ruta después de tres pasos bloqueado por tráfico.
     REROUTE_AFTER = 3
 
@@ -98,9 +100,12 @@ class Car(CellAgent):
         self.model.record_visit(next_position)
         # Retirar el carro al llegar y registrar la duración del viaje.
         if next_position == self.destination:
-            self.model.cars_arrived += 1
-            self.model.completed_trip_steps += self.trip_steps
-            self.remove()
+            self._arrive()
+
+    def _arrive(self):
+        self.model.cars_arrived += 1
+        self.model.completed_trip_steps += self.trip_steps
+        self.remove()
 
     def _record_wait(self):
         self.model.traffic_wait_steps += 1
@@ -153,6 +158,27 @@ class Car(CellAgent):
         self.route = route
         self.route_index = 0
         return True
+
+
+class Taxi(Car):
+    """Recoge un pasajero en una D y lo lleva a otra D."""
+
+    kind = "taxi"
+
+    def __init__(self, model, cell, pickup, dropoff):
+        super().__init__(model, cell, pickup)
+        self.dropoff = dropoff
+        self.has_passenger = False
+
+    def _arrive(self):
+        if self.has_passenger:
+            super()._arrive()
+            return
+
+        self.route = self.model.find_route(self.cell.coordinate, self.dropoff)
+        self.route_index = 0
+        self.destination = self.dropoff
+        self.has_passenger = True
 
 
 class Destination(FixedAgent):

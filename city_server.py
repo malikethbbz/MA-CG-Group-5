@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, request, send_file
 from flask_cors import CORS
 
-from traffic_base.agent import Car, Destination, Obstacle, Road
+from traffic_base.agent import Car, Destination, Obstacle, Road, Taxi
 from traffic_base.model import CityModel
 
 
@@ -59,6 +59,8 @@ def get_state():
                         "x": x,
                         "y": y,
                         "direction": agent.direction,
+                        "kind": agent.kind,
+                        "hasPassenger": isinstance(agent, Taxi) and agent.has_passenger,
                         "destination": {"x": agent.destination[0], "y": agent.destination[1]},
                         "route": [
                             {"x": position[0], "y": position[1]}

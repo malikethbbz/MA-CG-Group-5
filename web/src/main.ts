@@ -38,7 +38,7 @@ import towerMtl from "../../modelos3d/modelos/edificios/saka_tower.mtl?raw";
 import towerGlowObj from "../../modelos3d/modelos/edificios/saka_tower_glow.obj?raw";
 
 type Position = { x: number; y: number };
-type Car = Position & { id: string; direction: string; destination: Position; route: Position[] };
+type Car = Position & { id: string; direction: string; kind: "car" | "taxi"; hasPassenger: boolean; destination: Position; route: Position[] };
 type TrafficLight = Position & { phase: "north_south" | "east_west" | "all_red" };
 type CityState = {
   width: number;
@@ -514,7 +514,7 @@ function render(): void {
       const rotation = Math.atan2(heading[0], -heading[1]);
       // Usar matrices para posicionar y orientar el carro.
       const world = M4.multiply(M4.translation(V3.create(x, -0.035, z)), M4.rotationY(rotation));
-      const isTaxi = Number(car.id) % 2 === 0;
+      const isTaxi = car.kind === "taxi";
       const carMeshes = isTaxi ? meshes.taxi : meshes.voltaro;
       for (const mesh of carMeshes) drawMesh(mesh, viewProjection, world, colors.car);
       const wheelSpec = isTaxi ? models.car_metro_cab.ruedas : models.car_voltaro.ruedas;
@@ -575,7 +575,7 @@ function showState(nextState: CityState): void {
     const previous = previousCars.get(car.id);
     if (!previous || previous.x !== car.x || previous.y !== car.y) {
       const priorAnimation = animations.get(car.id);
-      const radius = Number(car.id) % 2 === 0 ? models.car_metro_cab.ruedas.radio : models.car_voltaro.ruedas.radio;
+      const radius = car.kind === "taxi" ? models.car_metro_cab.ruedas.radio : models.car_voltaro.ruedas.radio;
       const wheelAngle = priorAnimation ? priorAnimation.wheelAngle + priorAnimation.distance / radius : 0;
       animations.set(car.id, {
         from: previous ?? car,
@@ -600,7 +600,10 @@ function showState(nextState: CityState): void {
     const label = document.createElement("span");
     swatch.className = "swatch";
     swatch.style.backgroundColor = `rgb(${routeStyle(car.id).color.slice(0, 3).map(value => Math.round(value * 255)).join(", ")})`;
-    label.textContent = `Carro ${car.id} → (${car.destination.x}, ${car.destination.y})`;
+    const vehicle = car.kind === "taxi"
+      ? (car.hasPassenger ? "Taxi con pasajero" : "Taxi a recoger")
+      : "Carro";
+    label.textContent = `${vehicle} ${car.id} → (${car.destination.x}, ${car.destination.y})`;
     item.append(swatch, label);
     return item;
   });
