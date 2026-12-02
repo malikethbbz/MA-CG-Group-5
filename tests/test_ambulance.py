@@ -3,7 +3,9 @@ from unittest.mock import patch
 
 from city_server import app
 from traffic_base.agent import Car
-from traffic_base.ambulance import EMERGENCY_INTERVAL, FLIGHT_HEIGHT, LANDING_HEIGHT
+from traffic_base.ambulance import (
+    EMERGENCY_INTERVAL, FLIGHT_HEIGHT, LANDING_HEIGHT, ROOFTOP_REST_STEPS,
+)
 from traffic_base.model import CityModel
 
 
@@ -36,6 +38,25 @@ class AmbulanceTests(unittest.TestCase):
         self.assertEqual(ambulance.state, "idle")
         self.assertIsNone(ambulance.landing)
         self.assertEqual((ambulance.x, ambulance.y), ambulance.home)
+
+    def test_ambulance_rests_at_rooftop_before_next_dispatch(self):
+        model = CityModel(250, spawn_interval=300)
+        ambulance = model.ambulance
+        while not (ambulance.completed and ambulance.state == "idle") and model.steps < 150:
+            model.step()
+        self.assertEqual(ambulance.completed, 1)
+        self.assertEqual(ambulance.state, "idle")
+
+        for _ in range(ROOFTOP_REST_STEPS - 1):
+            model.step()
+            self.assertEqual(ambulance.state, "idle")
+            self.assertEqual((ambulance.x, ambulance.y), ambulance.home)
+
+        for _ in range(EMERGENCY_INTERVAL):
+            model.step()
+            if ambulance.state == "takeoff":
+                break
+        self.assertEqual(ambulance.state, "takeoff")
 
     def test_state_and_step_report_altitude_and_reset(self):
         model = CityModel(EMERGENCY_INTERVAL + 1, spawn_interval=100)

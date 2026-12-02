@@ -58,6 +58,33 @@ main {
   touch-action: none;
 }
 
+.scene-minimap {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  background: #10131d;
+  color: #e2e5eb;
+  border: 1px solid #596171;
+  border-radius: 6px;
+}
+
+.scene-minimap summary {
+  padding: 6px 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+#heatmap-minimap {
+  display: block;
+  box-sizing: border-box;
+  width: min(170px, 38vw);
+  height: auto;
+  padding: 0 4px 4px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .scene-help {
   position: absolute;
   right: 10px;

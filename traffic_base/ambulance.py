@@ -5,6 +5,7 @@ from mesa import Agent
 from .agent import Car, DIRECTION_OFFSETS, Obstacle
 
 EMERGENCY_INTERVAL = 25
+ROOFTOP_REST_STEPS = 40
 ROOF_HEIGHT = 1.6  # Altura del modelo Nodo Vértice.
 FLIGHT_HEIGHT = 10.0  # Por encima de la torre Arasaka.
 LANDING_HEIGHT = -0.035
@@ -51,10 +52,15 @@ class Ambulance(Agent):
         self.landing = None
         self.service_left = 0
         self.completed = 0
+        self.rest_until = 0
 
     def step(self):
         if self.state == "idle":
-            if self.model.accepting_cars and self.model.steps % EMERGENCY_INTERVAL == 0:
+            if (
+                self.model.accepting_cars
+                and self.model.steps >= self.rest_until
+                and self.model.steps % EMERGENCY_INTERVAL == 0
+            ):
                 self._dispatch()
         elif self.state == "takeoff":
             if self._change_altitude(FLIGHT_HEIGHT):
@@ -81,6 +87,7 @@ class Ambulance(Agent):
         elif self.state == "docking":
             if self._change_altitude(ROOF_HEIGHT):
                 self.state = "idle"
+                self.rest_until = self.model.steps + ROOFTOP_REST_STEPS
 
     def _dispatch(self):
         # Reservar solo una celda libre que ningún carro necesite para salir de un cruce.

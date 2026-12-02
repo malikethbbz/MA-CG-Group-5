@@ -18,6 +18,10 @@
       <div class="visualizations">
         <section class="scene-panel">
           <canvas id="city-canvas" aria-label="Vista 3D del mapa cyberpunk"></canvas>
+          <details class="scene-minimap" open>
+            <summary>Minimapa de calor</summary>
+            <canvas id="heatmap-minimap" role="img" aria-label="Mapa de calor de visitas por celda"></canvas>
+          </details>
           <div class="scene-help">Arrastra para girar · clic derecho o Shift + arrastrar para mover · rueda para zoom</div>
         </section>
         <!-- Mapa de calor: mostrar el canvas, la escala y el botón de descarga. -->
