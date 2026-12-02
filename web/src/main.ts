@@ -106,6 +106,8 @@ function getHeatmapContext(target: HTMLCanvasElement): CanvasRenderingContext2D 
 const canvas = getElement<HTMLCanvasElement>("#city-canvas");
 const heatmapCanvas = getElement<HTMLCanvasElement>("#heatmap-canvas");
 const heatmapContext = getHeatmapContext(heatmapCanvas);
+const minimapCanvas = getElement<HTMLCanvasElement>("#heatmap-minimap");
+const minimapContext = getHeatmapContext(minimapCanvas);
 const heatmapInfo = getElement<HTMLElement>("#heatmap-info");
 const heatmapError = getElement<HTMLElement>("#heatmap-error");
 const downloadHeatmapButton = getElement<HTMLButtonElement>("#download-heatmap");
@@ -632,6 +634,9 @@ function showState(nextState: CityState): void {
   }
   // Mapa de calor: dibujar los conteos actualizados que envía Mesa.
   heatmapMaximum = drawHeatmap(heatmapContext, state.map, state.heatmap);
+  minimapCanvas.width = heatmapCanvas.width;
+  minimapCanvas.height = heatmapCanvas.height;
+  minimapContext.drawImage(heatmapCanvas, 0, 0);
   heatmapInfo.textContent = `Máximo: ${heatmapMaximum} visitas.`;
   downloadHeatmapButton.disabled = false;
   const entries = state.cars.map(car => {
