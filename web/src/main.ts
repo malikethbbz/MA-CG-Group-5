@@ -17,6 +17,10 @@ import voltaroGlowObj from "../../modelos3d/modelos/vehiculos/car_voltaro_glow.o
 import taxiObj from "../../modelos3d/modelos/vehiculos/car_metro_cab.obj?raw";
 import taxiMtl from "../../modelos3d/modelos/vehiculos/car_metro_cab.mtl?raw";
 import taxiGlowObj from "../../modelos3d/modelos/vehiculos/car_metro_cab_glow.obj?raw";
+import ambulanceObj from "../../modelos3d/modelos/vehiculos/av_lifeline.obj?raw";
+import ambulanceMtl from "../../modelos3d/modelos/vehiculos/av_lifeline.mtl?raw";
+import ambulanceGlowObj from "../../modelos3d/modelos/vehiculos/av_lifeline_glow.obj?raw";
+import ambulanceGlowMtl from "../../modelos3d/modelos/vehiculos/av_lifeline_glow.mtl?raw";
 import wheelObj from "../../modelos3d/modelos/vehiculos/wheel_standard.obj?raw";
 import wheelMtl from "../../modelos3d/modelos/vehiculos/wheel_standard.mtl?raw";
 import nodoVerticeObj from "../../modelos3d/modelos/edificios/nodo_vertice.obj?raw";
@@ -39,6 +43,13 @@ import towerGlowObj from "../../modelos3d/modelos/edificios/saka_tower_glow.obj?
 
 type Position = { x: number; y: number };
 type Car = Position & { id: string; direction: string; kind: "car" | "taxi"; hasPassenger: boolean; destination: Position; route: Position[] };
+type Ambulance = Position & {
+  altitude: number;
+  heading: Position;
+  state: string;
+  landing: Position | null;
+  completed: number;
+};
 type TrafficLight = Position & { phase: "north_south" | "east_west" | "all_red" };
 type CityState = {
   width: number;
@@ -47,6 +58,7 @@ type CityState = {
   heatmap: number[][];
   step: number;
   cars: Car[];
+  ambulance: Ambulance | null;
   obstacles: Position[];
   destinations: Position[];
   carsCreated: number;
@@ -194,6 +206,8 @@ function loadMesh(obj: string, mtl: string): Mesh {
 const meshes = {
   voltaro: [loadMesh(voltaroObj, voltaroMtl), loadMesh(voltaroBodyObj, voltaroMtl), loadMesh(voltaroGlowObj, voltaroMtl)],
   taxi: [loadMesh(taxiObj, taxiMtl), loadMesh(taxiGlowObj, taxiMtl)],
+  ambulance: loadMesh(ambulanceObj, ambulanceMtl),
+  ambulanceGlow: loadMesh(ambulanceGlowObj, ambulanceGlowMtl),
   wheel: loadMesh(wheelObj, wheelMtl),
   buildings: [
     [loadMesh(nodoVerticeObj, nodoVerticeMtl), loadMesh(nodoVerticeGlowObj, nodoVerticeGlowMtl)],
@@ -295,6 +309,7 @@ let previousX = 0;
 let previousY = 0;
 const animations = new Map<string, { from: Position; started: number; wheelAngle: number; distance: number }>();
 const animationDuration = 450;
+let ambulanceAnimation: { from: Ambulance; started: number } | null = null;
 
 const colors = {
   ground: [0.035, 0.045, 0.075, 1],
@@ -492,6 +507,29 @@ function render(): void {
       drawTrafficSignalHead(viewProjection, x, z, green);
     }
 
+    const ambulance = state.ambulance;
+    if (ambulance) {
+      const from = ambulanceAnimation?.from ?? ambulance;
+      const progress = ambulanceAnimation
+        ? Math.min((performance.now() - ambulanceAnimation.started) / animationDuration, 1)
+        : 1;
+      const [x, z] = cellPosition(
+        from.x + (ambulance.x - from.x) * progress,
+        from.y + (ambulance.y - from.y) * progress,
+      );
+      const altitude = from.altitude + (ambulance.altitude - from.altitude) * progress;
+      const world = M4.multiply(
+        M4.translation(V3.create(x, altitude, z)),
+        M4.rotationY(Math.atan2(ambulance.heading.x, -ambulance.heading.y)),
+      );
+      drawMesh(meshes.ambulance, viewProjection, world, [1, 1, 1, 1]);
+      drawMesh(meshes.ambulanceGlow, viewProjection, world, [1, 1, 1, 1], true);
+      if (ambulance.landing) {
+        const [markerX, markerZ] = cellPosition(ambulance.landing.x, ambulance.landing.y);
+        drawCube(viewProjection, markerX, 0.02, markerZ, 0.42, 0.012, 0.42, colors.signalRed, true);
+      }
+    }
+
     // Animar los carros entre la posición anterior y la posición de Mesa.
     for (const car of state.cars) {
       const animation = animations.get(car.id);
@@ -585,6 +623,8 @@ function showState(nextState: CityState): void {
       });
     }
   }
+  ambulanceAnimation = state?.ambulance && nextState.ambulance && nextState.step > state.step
+    ? { from: state.ambulance, started: performance.now() } : null;
   state = nextState;
   if (firstState) {
     durationInput.value = String(state.durationSteps);
@@ -617,6 +657,7 @@ function showState(nextState: CityState): void {
   document.querySelector("#active-cars")!.textContent = String(state.cars.length);
   document.querySelector("#created-cars")!.textContent = String(state.carsCreated);
   document.querySelector("#arrived-cars")!.textContent = String(state.carsArrived);
+  document.querySelector("#ambulance-completed")!.textContent = String(state.ambulance?.completed ?? 0);
   document.querySelector("#traffic-wait")!.textContent = String(state.trafficWaitSteps);
   document.querySelector("#intersection-wait")!.textContent = String(state.intersectionWaitSteps);
   document.querySelector("#signal-wait")!.textContent = String(state.signalWaitSteps);
@@ -628,8 +669,10 @@ function showState(nextState: CityState): void {
   }
   playButton.disabled = !state.running;
   stepButton.disabled = busy || !state.running;
+  const finishingAmbulanceOnly = state.cars.length === 0 && state.ambulance && state.ambulance.state !== "idle";
   statusText.textContent = !state.running ? "Simulación terminada"
     : state.acceptingCars ? "Conectado a Mesa"
+    : finishingAmbulanceOnly ? "Generación terminada · ambulancia en camino"
     : state.stopReason === "spawn_blocked" ? "Sin espacio · terminando carros"
     : "Generación terminada · carros en camino";
   errorText.textContent = "";

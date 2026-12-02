@@ -138,6 +138,7 @@ class Car(CellAgent):
             if (
                 any(isinstance(agent, Car) and agent is not self for agent in agents)
                 or self.model.exit_reserved(point, exclude=self)
+                or (self.model.ambulance is not None and point == self.model.ambulance.landing)
             ):
                 return "traffic"
         return None
@@ -149,6 +150,8 @@ class Car(CellAgent):
             for agent in self.model.agents
             if isinstance(agent, Car) and agent is not self
         }
+        if self.model.ambulance is not None and self.model.ambulance.landing is not None:
+            occupied.add(self.model.ambulance.landing)
         try:
             route = self.model.find_route(
                 self.cell.coordinate, self.destination, avoid=occupied

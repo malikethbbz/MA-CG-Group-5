@@ -73,7 +73,17 @@ def get_state():
             elif isinstance(agent, Destination):
                 destinations.append({"x": x, "y": y})
 
+    ambulance = city_model.ambulance
     return {
+        "ambulance": {
+            "x": ambulance.x,
+            "y": ambulance.y,
+            "altitude": ambulance.altitude,
+            "heading": {"x": ambulance.heading[0], "y": ambulance.heading[1]},
+            "state": ambulance.state,
+            "landing": {"x": ambulance.landing[0], "y": ambulance.landing[1]} if ambulance.landing else None,
+            "completed": ambulance.completed,
+        } if ambulance else None,
         "width": city_model.width,
         "height": city_model.height,
         "map": city_model.map_rows,

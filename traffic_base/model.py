@@ -21,6 +21,8 @@ from .agent import (
     is_legal_move,
 )
 
+from .ambulance import Ambulance
+
 # Duración de las fases de los semáforos en pasos de Mesa.
 TRAFFIC_LIGHT_GREEN_STEPS = 10
 TRAFFIC_LIGHT_CLEARANCE_STEPS = 1
@@ -213,6 +215,7 @@ class CityModel(Model):
                 dropoff for dropoff, markers in approaches.items()
                 if dropoff in reachable and approaches[pickup].isdisjoint(markers)
             )
+        self.ambulance = Ambulance.for_city(self)
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
@@ -403,7 +406,8 @@ class CityModel(Model):
             self.stop_reason = "duration"
 
         self.agents.shuffle_do("step")
-        if not self.accepting_cars and not any(
+        ambulance_busy = self.ambulance is not None and self.ambulance.state != "idle"
+        if not self.accepting_cars and not ambulance_busy and not any(
             isinstance(agent, Car) for agent in self.agents
         ):
             self.running = False
