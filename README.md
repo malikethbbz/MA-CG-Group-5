@@ -78,8 +78,13 @@ Vértice, Bloque Colmena y Plaza Zenit, con sus capas de cuerpo y brillo. Se
 alternan con los edificios del paquete local cuando está disponible; si falta,
 se conservan los modelos nuevos y el fallback sencillo. La torre Arasaka está
 en el centro de la glorieta, sobre su isla y sin bloquear calles. Los
-destinos usan geometría sencilla de WebGL. La patrulla, el
-Rapier y la ambulancia aún no tienen agentes correspondientes.
+destinos usan geometría sencilla de WebGL. La patrulla y el Rapier
+aún no tienen agentes correspondientes.
+
+La ambulancia Lifeline despega de una azotea y reserva una celda libre junto al
+edificio de la emergencia. La marca roja indica dónde va a aterrizar. Tras
+atender la emergencia, libera la calle y vuelve a la azotea. El panel cuenta
+las emergencias atendidas.
 
 Para mostrar los edificios adicionales, descomprime el paquete OBJ adquirido
 de Cyberpunk City en `modelos3d/cyberpunk_city_obj`, conservando los archivos
