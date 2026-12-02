@@ -52,6 +52,43 @@ class CityServerTests(unittest.TestCase):
             self.assertEqual(after["route"][-1], after["destination"])
             self.assertEqual(len(after["route"]), len(before["route"]) - 1)
 
+    def test_taxi_picks_up_and_drops_off_at_different_destinations(self):
+        model = CityModel(10)
+        self.assertEqual(model._spawn_car(), 4)
+        with patch("city_server.city_model", model):
+            client = app.test_client()
+
+            def taxis():
+                return [car for car in client.get("/state").get_json()["cars"]
+                        if car["kind"] == "taxi"]
+
+            pickup, = taxis()
+            self.assertFalse(pickup["hasPassenger"])
+            taxi = next(car for car in model.agents if str(car.unique_id) == pickup["id"])
+            markers = model.road_graph.nodes
+            self.assertTrue(markers[taxi.destination]["destination_markers"].isdisjoint(
+                markers[taxi.dropoff]["destination_markers"]
+            ))
+
+            with patch.object(model, "signal_allows_move", return_value=True):
+                for car in list(model.agents):
+                    if isinstance(car, Car) and car is not taxi:
+                        car.remove()
+                for _ in range(len(taxi.route) - 1):
+                    taxi.step()
+                dropoff, = taxis()
+                self.assertEqual(dropoff["id"], pickup["id"])
+                self.assertTrue(dropoff["hasPassenger"])
+                self.assertEqual(dropoff["route"][0], pickup["destination"])
+                self.assertNotEqual(dropoff["destination"], pickup["destination"])
+                self.assertEqual(model.cars_arrived, 0)
+                for _ in range(len(taxi.route) - 1):
+                    taxi.step()
+
+            self.assertEqual(taxis(), [])
+            self.assertEqual(model.cars_arrived, 1)
+            self.assertEqual(model.completed_trip_steps, taxi.trip_steps)
+
     def test_heatmap_follows_map_rows_and_resets(self):
         with patch("city_server.city_model", CityModel(100)):
             client = app.test_client()
