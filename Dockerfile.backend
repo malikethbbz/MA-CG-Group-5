@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY city_files ./city_files
+COPY traffic_base ./traffic_base
+COPY modelos3d ./modelos3d
+COPY city_server.py .
+EXPOSE 8585
+CMD ["python", "city_server.py"]

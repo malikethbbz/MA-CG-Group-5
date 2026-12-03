@@ -3,12 +3,17 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, request, send_file
 from flask_cors import CORS
 
-from traffic_base.agent import Car, Destination, Obstacle, Road, Taxi
+from traffic_base.agent import Car, Destination, Obstacle, Road
 from traffic_base.model import CityModel
 
 
 app = Flask(__name__)
-CORS(app, origins=["http://localhost:5174", "http://127.0.0.1:5174"])
+# /metrics es abierto para que otro sistema pueda consultarlo con fetch.
+CORS(app, resources={
+    r"/metrics": {"origins": "*"},
+    r"/*": {"origins": ["http://localhost:5174", "http://127.0.0.1:5174",
+                        "http://localhost:5173", "http://127.0.0.1:5173"]},
+})
 
 city_model = CityModel()
 
@@ -59,8 +64,6 @@ def get_state():
                         "x": x,
                         "y": y,
                         "direction": agent.direction,
-                        "kind": agent.kind,
-                        "hasPassenger": isinstance(agent, Taxi) and agent.has_passenger,
                         "destination": {"x": agent.destination[0], "y": agent.destination[1]},
                         "route": [
                             {"x": position[0], "y": position[1]}
@@ -73,17 +76,7 @@ def get_state():
             elif isinstance(agent, Destination):
                 destinations.append({"x": x, "y": y})
 
-    ambulance = city_model.ambulance
     return {
-        "ambulance": {
-            "x": ambulance.x,
-            "y": ambulance.y,
-            "altitude": ambulance.altitude,
-            "heading": {"x": ambulance.heading[0], "y": ambulance.heading[1]},
-            "state": ambulance.state,
-            "landing": {"x": ambulance.landing[0], "y": ambulance.landing[1]} if ambulance.landing else None,
-            "completed": ambulance.completed,
-        } if ambulance else None,
         "width": city_model.width,
         "height": city_model.height,
         "map": city_model.map_rows,
@@ -94,6 +87,7 @@ def get_state():
         "obstacles": obstacles,
         "destinations": destinations,
         "carsCreated": city_model.cars_created,
+        "carsActive": len(cars),
         "carsArrived": city_model.cars_arrived,
         "trafficWaitSteps": city_model.traffic_wait_steps,
         "intersectionWaitSteps": city_model.intersection_wait_steps,
@@ -121,6 +115,31 @@ def get_state():
 @app.get("/state")
 def state():
     # Consultar el estado sin avanzar la simulación.
+    return jsonify(get_state())
+
+
+def active_cars():
+    return sum(isinstance(agent, Car) for agent in city_model.agents)
+
+
+@app.get("/metrics")
+def metrics():
+    # Concurso: los tres contadores que consulta el otro sistema.
+    return jsonify({
+        "totalGenerated": city_model.cars_created,
+        "arrived": city_model.cars_arrived,
+        "inMap": active_cars(),
+    })
+
+
+@app.post("/stop")
+def stop():
+    # Detener: no se generan más carros; los que están en el mapa terminan su viaje.
+    if city_model.accepting_cars:
+        city_model.accepting_cars = False
+        city_model.stop_reason = "stopped"
+        if not active_cars():
+            city_model.running = False
     return jsonify(get_state())
 
 
@@ -177,4 +196,10 @@ def reset():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=8586, debug=False)
+    import os
+
+    app.run(
+        host=os.environ.get("FLASK_HOST", "127.0.0.1"),
+        port=int(os.environ.get("FLASK_PORT", "8586")),
+        debug=False,
+    )

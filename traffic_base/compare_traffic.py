@@ -11,10 +11,6 @@ from .model import CityModel
 class ComparisonCity(CityModel):
     def __init__(self, duration_steps, seed):
         super().__init__(duration_steps, seed=seed)
-        # Aislar la regla de cruces de los cierres de calle por ambulancias.
-        if self.ambulance is not None:
-            self.ambulance.remove()
-            self.ambulance = None
         self.demand_random = Random(seed)
         self.demand = []
 

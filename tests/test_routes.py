@@ -23,10 +23,10 @@ class RouteTests(unittest.TestCase):
         cls.model = CityModel(100)
 
     def test_official_map_dimensions_and_corner_spawns(self):
-        self.assertEqual((self.model.width, self.model.height), (36, 35))
+        self.assertEqual((self.model.width, self.model.height),         (36, 37))
         self.assertEqual(
             self.model.spawn_points,
-            [(0, 0), (0, 34), (35, 0), (35, 34)],
+                    [(0, 0), (0, 36), (35, 0), (35, 36)],
         )
         for point in self.model.spawn_points:
             with self.subTest(point=point):
@@ -34,12 +34,12 @@ class RouteTests(unittest.TestCase):
                 self.assertTrue(any(
                     isinstance(agent, Road) for agent in self.model.grid[point].agents
                 ))
-        self.assertEqual(self.model.map_rows[14][15], "A")
+        self.assertEqual(self.model.map_rows[14][14], "A")
 
     def test_road_edges_follow_both_directions_and_allow_legal_lane_changes(self):
         graph = self.model.road_graph
-        self.assertTrue(graph.has_edge((3, 30), (4, 30)))
-        self.assertFalse(graph.has_edge((4, 30), (3, 30)))
+        self.assertTrue(graph.has_edge((3, 32), (4, 32)))
+        self.assertFalse(graph.has_edge((4, 32), (3, 32)))
 
         for first, second, data in graph.edges(data=True):
             move = (second[0] - first[0], second[1] - first[1])
@@ -58,7 +58,7 @@ class RouteTests(unittest.TestCase):
             )
             self.assertEqual(data["weight"], expected_cost)
 
-        route = self.model.find_route((3, 30), (7, 23))
+        route = self.model.find_route((3, 32), (7, 25))
         self.assertTrue(any(
             graph.edges[first, second]["weight"] == SIDEWAYS_COST
             for first, second in zip(route, route[1:])
@@ -303,9 +303,9 @@ class RouteTests(unittest.TestCase):
 
     def test_invalid_destinations_are_explicit(self):
         with self.assertRaises(ValueError):
-            self.model.find_route((3, 30), (4, 30))
+            self.model.find_route((3, 32), (4, 32))
         with self.assertRaises(nx.NodeNotFound):
-            self.model.find_route((3, 30), (100, 100))
+            self.model.find_route((3, 32), (100, 100))
 
 
 if __name__ == "__main__":

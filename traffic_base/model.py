@@ -7,7 +7,6 @@ from mesa.discrete_space import OrthogonalMooreGrid
 
 from .agent import (
     Car,
-    Taxi,
     DIAGONAL_COST,
     DIAGONAL_OFFSETS,
     Destination,
@@ -20,8 +19,6 @@ from .agent import (
     STRAIGHT_COST,
     is_legal_move,
 )
-
-from .ambulance import Ambulance
 
 # Duración de las fases de los semáforos en pasos de Mesa.
 TRAFFIC_LIGHT_GREEN_STEPS = 10
@@ -207,15 +204,6 @@ class CityModel(Model):
             if not destinations:
                 raise ValueError(f"No destination is reachable from spawn point {point}.")
             self.reachable_destinations[point] = destinations
-        self.taxi_dropoffs = {}
-        approaches = nx.get_node_attributes(self.road_graph, "destination_markers")
-        for pickup in approaches:
-            reachable = nx.descendants(self.road_graph, pickup)
-            self.taxi_dropoffs[pickup] = sorted(
-                dropoff for dropoff, markers in approaches.items()
-                if dropoff in reachable and approaches[pickup].isdisjoint(markers)
-            )
-        self.ambulance = Ambulance.for_city(self)
         self.running = self.accepting_cars
 
     def _build_road_graph(self):
@@ -262,13 +250,14 @@ class CityModel(Model):
             for cell in self.grid.all_cells.cells
             if any(isinstance(agent, Destination) for agent in cell.agents)
         }
-        for x, y in destination_cells:
-            for dx, dy in DIRECTION_OFFSETS.values():
-                point = (x + dx, y + dy)
-                if point in graph:
-                    graph.nodes[point].setdefault("destination_markers", set()).add((x, y))
+        destination_approaches = {
+            (x + dx, y + dy)
+            for x, y in destination_cells
+            for dx, dy in DIRECTION_OFFSETS.values()
+            if (x + dx, y + dy) in graph
+        }
         for point in graph:
-            graph.nodes[point]["destination"] = "destination_markers" in graph.nodes[point]
+            graph.nodes[point]["destination"] = point in destination_approaches
 
         return graph
 
@@ -406,8 +395,7 @@ class CityModel(Model):
             self.stop_reason = "duration"
 
         self.agents.shuffle_do("step")
-        ambulance_busy = self.ambulance is not None and self.ambulance.state != "idle"
-        if not self.accepting_cars and not ambulance_busy and not any(
+        if not self.accepting_cars and not any(
             isinstance(agent, Car) for agent in self.agents
         ):
             self.running = False
@@ -415,7 +403,6 @@ class CityModel(Model):
     def _spawn_car(self):
         # Generar en esquinas libres y elegir un destino alcanzable al azar.
         added = 0
-        taxi_spawned = False
         for point in self.spawn_points:
             cell = self.grid[point]
 
@@ -432,12 +419,7 @@ class CityModel(Model):
             if not candidates:
                 raise ValueError(f"No hay un destino diferente alcanzable desde {point}.")
             destination = self.random.choice(candidates)
-            dropoffs = self.taxi_dropoffs[destination]
-            if not taxi_spawned and dropoffs:
-                Taxi(self, cell, destination, self.random.choice(dropoffs))
-                taxi_spawned = True
-            else:
-                Car(self, cell, destination)
+            Car(self, cell, destination)
             self._last_destination = destination
             self.cars_created += 1
             added += 1

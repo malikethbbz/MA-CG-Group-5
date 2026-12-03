@@ -3,13 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f3f4f6" />
+    <meta name="theme-color" content="#10141c" />
     <link rel="stylesheet" href="/css/style.css" />
     <title>Cyberpunk City | Vista Mesa + WebGL</title>
   </head>
   <body>
     <header>
-      <h1>Cyberpunk City</h1>
+      <div>
+        <h1>Cyberpunk City</h1>
+        <p class="subtitle">Movilidad urbana · Inspirado en Cyberpunk 2077</p>
+      </div>
       <div class="status">
         <span id="status">Conectando con Mesa…</span>
       </div>
@@ -18,10 +21,6 @@
       <div class="visualizations">
         <section class="scene-panel">
           <canvas id="city-canvas" aria-label="Vista 3D del mapa cyberpunk"></canvas>
-          <details class="scene-minimap" open>
-            <summary>Minimapa de calor</summary>
-            <canvas id="heatmap-minimap" role="img" aria-label="Mapa de calor de visitas por celda"></canvas>
-          </details>
           <div class="scene-help">Arrastra para girar · clic derecho o Shift + arrastrar para mover · rueda para zoom</div>
         </section>
         <!-- Mapa de calor: mostrar el canvas, la escala y el botón de descarga. -->
@@ -48,8 +47,12 @@
         <div class="buttons">
           <button id="play-button" class="primary">Iniciar</button>
           <button id="step-button">Un paso</button>
+          <button id="stop-button">Detener</button>
           <button id="reset-button">Reiniciar</button>
         </div>
+        <label for="speed-slider">Velocidad: <span id="speed-label">1x</span></label>
+        <input id="speed-slider" type="range" min="1" max="20" step="1" value="1" />
+        <p class="route-help interval-help">Acelera la simulación para probarla con mucho tráfico. Detener deja de generar carros y los activos terminan su viaje.</p>
         <div class="stats">
           <div><span>Paso Mesa</span><strong id="step-count">0</strong></div>
           <div><span>Carros activos</span><strong id="active-cars">0</strong></div>
@@ -58,7 +61,6 @@
           <div><span>Espera por tráfico</span><strong id="traffic-wait">0</strong></div>
           <div><span>Espera dentro de cruces</span><strong id="intersection-wait">0</strong></div>
           <div><span>Espera por semáforo</span><strong id="signal-wait">0</strong></div>
-          <div><span>Emergencias atendidas</span><strong id="ambulance-completed">0</strong></div>
           <div><span>Viaje promedio</span><strong id="average-trip">—</strong></div>
         </div>
         <p class="route-help metrics-help">Esperas acumuladas y promedio de viaje en pasos de carro.</p>

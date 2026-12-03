@@ -13,13 +13,13 @@ const flow = { ">": [1, 0], "<": [-1, 0], "^": [0, -1], "v": [0, 1] };
 test("encuentra la isla de la glorieta alrededor del monumento del mapa", () => {
   const area = findGlorieta(map);
   assert.ok(area);
-  assert.deepEqual(area.monument, { x: 15 - (width - 1) / 2, z: 14 - (height - 1) / 2 });
-  assert.equal(area.island.size, 11);
+  assert.deepEqual(area.monument, { x: 14 - (width - 1) / 2, z: 14 - (height - 1) / 2 });
+  assert.equal(area.island.size, 5);
   assert.ok([...area.island].every(id => {
     const [row, column] = id.split(",").map(Number);
     return "#A".includes(map[row][column]);
   }));
-  assert.equal(area.halfX, 2.5);
+  assert.equal(area.halfX, 1.5);
   assert.equal(area.halfZ, 1.5);
   assert.equal(area.centerX, area.monument.x);
   assert.equal(area.centerZ, area.monument.z);

@@ -11,15 +11,15 @@ from traffic_base.agent import (
 )
 from traffic_base.model import CityModel
 
-# The tower sits in the middle of the glorieta block, at file row 14, column 15
+# The tower sits in the middle of the glorieta block, at file row 14, column 14
 # (both counted from 0; line 15 of the file).
-MONUMENT = (15, 20)
+MONUMENT = (14, 22)
 # The island's cut corners, as (x, y) -> direction of the diagonal road.
 CORNERS = {
-    (13, 21): "DownLeft",
-    (17, 21): "UpLeft",
-    (13, 19): "DownRight",
-    (17, 19): "UpRight",
+    (13, 23): "DownLeft",
+    (15, 23): "UpLeft",
+    (13, 21): "DownRight",
+    (15, 21): "UpRight",
 }
 
 
@@ -66,9 +66,9 @@ class GlorietaTests(unittest.TestCase):
     def test_the_ring_cuts_its_corner_diagonally(self):
         graph = self.model.road_graph
         # Top lane going left, into the top-left corner, then down the left side.
-        self.assertEqual(graph.edges[(14, 22), (13, 21)]["weight"], DIAGONAL_COST)
-        self.assertEqual(graph.edges[(13, 21), (12, 20)]["weight"], 1)
-        self.assertFalse(graph.has_edge((13, 21), (14, 22)))
+        self.assertEqual(graph.edges[(14, 24), (13, 23)]["weight"], DIAGONAL_COST)
+        self.assertEqual(graph.edges[(13, 23), (12, 22)]["weight"], 1)
+        self.assertFalse(graph.has_edge((13, 23), (14, 24)))
 
     def test_cars_drive_round_the_glorieta_facing_diagonally(self):
         model = CityModel(60)

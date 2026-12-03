@@ -17,10 +17,6 @@ import voltaroGlowObj from "../../modelos3d/modelos/vehiculos/car_voltaro_glow.o
 import taxiObj from "../../modelos3d/modelos/vehiculos/car_metro_cab.obj?raw";
 import taxiMtl from "../../modelos3d/modelos/vehiculos/car_metro_cab.mtl?raw";
 import taxiGlowObj from "../../modelos3d/modelos/vehiculos/car_metro_cab_glow.obj?raw";
-import ambulanceObj from "../../modelos3d/modelos/vehiculos/av_lifeline.obj?raw";
-import ambulanceMtl from "../../modelos3d/modelos/vehiculos/av_lifeline.mtl?raw";
-import ambulanceGlowObj from "../../modelos3d/modelos/vehiculos/av_lifeline_glow.obj?raw";
-import ambulanceGlowMtl from "../../modelos3d/modelos/vehiculos/av_lifeline_glow.mtl?raw";
 import wheelObj from "../../modelos3d/modelos/vehiculos/wheel_standard.obj?raw";
 import wheelMtl from "../../modelos3d/modelos/vehiculos/wheel_standard.mtl?raw";
 import nodoVerticeObj from "../../modelos3d/modelos/edificios/nodo_vertice.obj?raw";
@@ -42,14 +38,7 @@ import towerMtl from "../../modelos3d/modelos/edificios/saka_tower.mtl?raw";
 import towerGlowObj from "../../modelos3d/modelos/edificios/saka_tower_glow.obj?raw";
 
 type Position = { x: number; y: number };
-type Car = Position & { id: string; direction: string; kind: "car" | "taxi"; hasPassenger: boolean; destination: Position; route: Position[] };
-type Ambulance = Position & {
-  altitude: number;
-  heading: Position;
-  state: string;
-  landing: Position | null;
-  completed: number;
-};
+type Car = Position & { id: string; direction: string; destination: Position; route: Position[] };
 type TrafficLight = Position & { phase: "north_south" | "east_west" | "all_red" };
 type CityState = {
   width: number;
@@ -58,7 +47,6 @@ type CityState = {
   heatmap: number[][];
   step: number;
   cars: Car[];
-  ambulance: Ambulance | null;
   obstacles: Position[];
   destinations: Position[];
   carsCreated: number;
@@ -72,10 +60,11 @@ type CityState = {
   durationSteps: number;
   running: boolean;
   acceptingCars: boolean;
-  stopReason: "duration" | "spawn_blocked" | null;
+  stopReason: "duration" | "spawn_blocked" | "stopped" | null;
 };
 
-const api = "http://127.0.0.1:8586";
+// En Docker el backend queda en el puerto 8585 (VITE_API_URL en docker-compose.yml).
+const api = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8586";
 const towerSite = { row: 18, column: 17 };
 
 class ApiResponseError extends Error {
@@ -106,8 +95,6 @@ function getHeatmapContext(target: HTMLCanvasElement): CanvasRenderingContext2D 
 const canvas = getElement<HTMLCanvasElement>("#city-canvas");
 const heatmapCanvas = getElement<HTMLCanvasElement>("#heatmap-canvas");
 const heatmapContext = getHeatmapContext(heatmapCanvas);
-const minimapCanvas = getElement<HTMLCanvasElement>("#heatmap-minimap");
-const minimapContext = getHeatmapContext(minimapCanvas);
 const heatmapInfo = getElement<HTMLElement>("#heatmap-info");
 const heatmapError = getElement<HTMLElement>("#heatmap-error");
 const downloadHeatmapButton = getElement<HTMLButtonElement>("#download-heatmap");
@@ -118,6 +105,9 @@ const routeList = getElement<HTMLUListElement>("#route-list");
 const playButton = getElement<HTMLButtonElement>("#play-button");
 const stepButton = getElement<HTMLButtonElement>("#step-button");
 const resetButton = getElement<HTMLButtonElement>("#reset-button");
+const stopButton = getElement<HTMLButtonElement>("#stop-button");
+const speedSlider = getElement<HTMLInputElement>("#speed-slider");
+const speedLabel = getElement<HTMLElement>("#speed-label");
 const durationInput = getElement<HTMLInputElement>("#duration-steps");
 const spawnIntervalInput = getElement<HTMLInputElement>("#spawn-interval");
 const gl = getWebGL2Context(canvas);
@@ -208,8 +198,6 @@ function loadMesh(obj: string, mtl: string): Mesh {
 const meshes = {
   voltaro: [loadMesh(voltaroObj, voltaroMtl), loadMesh(voltaroBodyObj, voltaroMtl), loadMesh(voltaroGlowObj, voltaroMtl)],
   taxi: [loadMesh(taxiObj, taxiMtl), loadMesh(taxiGlowObj, taxiMtl)],
-  ambulance: loadMesh(ambulanceObj, ambulanceMtl),
-  ambulanceGlow: loadMesh(ambulanceGlowObj, ambulanceGlowMtl),
   wheel: loadMesh(wheelObj, wheelMtl),
   buildings: [
     [loadMesh(nodoVerticeObj, nodoVerticeMtl), loadMesh(nodoVerticeGlowObj, nodoVerticeGlowMtl)],
@@ -310,8 +298,9 @@ let dragging: "orbit" | "pan" | null = null;
 let previousX = 0;
 let previousY = 0;
 const animations = new Map<string, { from: Position; started: number; wheelAngle: number; distance: number }>();
-const animationDuration = 450;
-let ambulanceAnimation: { from: Ambulance; started: number } | null = null;
+const baseTickMs = 450;
+let tickMs = baseTickMs;
+let animationDuration = baseTickMs;
 
 const colors = {
   ground: [0.035, 0.045, 0.075, 1],
@@ -509,29 +498,6 @@ function render(): void {
       drawTrafficSignalHead(viewProjection, x, z, green);
     }
 
-    const ambulance = state.ambulance;
-    if (ambulance) {
-      const from = ambulanceAnimation?.from ?? ambulance;
-      const progress = ambulanceAnimation
-        ? Math.min((performance.now() - ambulanceAnimation.started) / animationDuration, 1)
-        : 1;
-      const [x, z] = cellPosition(
-        from.x + (ambulance.x - from.x) * progress,
-        from.y + (ambulance.y - from.y) * progress,
-      );
-      const altitude = from.altitude + (ambulance.altitude - from.altitude) * progress;
-      const world = M4.multiply(
-        M4.translation(V3.create(x, altitude, z)),
-        M4.rotationY(Math.atan2(ambulance.heading.x, -ambulance.heading.y)),
-      );
-      drawMesh(meshes.ambulance, viewProjection, world, [1, 1, 1, 1]);
-      drawMesh(meshes.ambulanceGlow, viewProjection, world, [1, 1, 1, 1], true);
-      if (ambulance.landing) {
-        const [markerX, markerZ] = cellPosition(ambulance.landing.x, ambulance.landing.y);
-        drawCube(viewProjection, markerX, 0.02, markerZ, 0.42, 0.012, 0.42, colors.signalRed, true);
-      }
-    }
-
     // Animar los carros entre la posición anterior y la posición de Mesa.
     for (const car of state.cars) {
       const animation = animations.get(car.id);
@@ -554,7 +520,7 @@ function render(): void {
       const rotation = Math.atan2(heading[0], -heading[1]);
       // Usar matrices para posicionar y orientar el carro.
       const world = M4.multiply(M4.translation(V3.create(x, -0.035, z)), M4.rotationY(rotation));
-      const isTaxi = car.kind === "taxi";
+      const isTaxi = Number(car.id) % 2 === 0;
       const carMeshes = isTaxi ? meshes.taxi : meshes.voltaro;
       for (const mesh of carMeshes) drawMesh(mesh, viewProjection, world, colors.car);
       const wheelSpec = isTaxi ? models.car_metro_cab.ruedas : models.car_voltaro.ruedas;
@@ -615,7 +581,7 @@ function showState(nextState: CityState): void {
     const previous = previousCars.get(car.id);
     if (!previous || previous.x !== car.x || previous.y !== car.y) {
       const priorAnimation = animations.get(car.id);
-      const radius = car.kind === "taxi" ? models.car_metro_cab.ruedas.radio : models.car_voltaro.ruedas.radio;
+      const radius = Number(car.id) % 2 === 0 ? models.car_metro_cab.ruedas.radio : models.car_voltaro.ruedas.radio;
       const wheelAngle = priorAnimation ? priorAnimation.wheelAngle + priorAnimation.distance / radius : 0;
       animations.set(car.id, {
         from: previous ?? car,
@@ -625,8 +591,6 @@ function showState(nextState: CityState): void {
       });
     }
   }
-  ambulanceAnimation = state?.ambulance && nextState.ambulance && nextState.step > state.step
-    ? { from: state.ambulance, started: performance.now() } : null;
   state = nextState;
   if (firstState) {
     durationInput.value = String(state.durationSteps);
@@ -634,9 +598,6 @@ function showState(nextState: CityState): void {
   }
   // Mapa de calor: dibujar los conteos actualizados que envía Mesa.
   heatmapMaximum = drawHeatmap(heatmapContext, state.map, state.heatmap);
-  minimapCanvas.width = heatmapCanvas.width;
-  minimapCanvas.height = heatmapCanvas.height;
-  minimapContext.drawImage(heatmapCanvas, 0, 0);
   heatmapInfo.textContent = `Máximo: ${heatmapMaximum} visitas.`;
   downloadHeatmapButton.disabled = false;
   const entries = state.cars.map(car => {
@@ -645,10 +606,7 @@ function showState(nextState: CityState): void {
     const label = document.createElement("span");
     swatch.className = "swatch";
     swatch.style.backgroundColor = `rgb(${routeStyle(car.id).color.slice(0, 3).map(value => Math.round(value * 255)).join(", ")})`;
-    const vehicle = car.kind === "taxi"
-      ? (car.hasPassenger ? "Taxi con pasajero" : "Taxi a recoger")
-      : "Carro";
-    label.textContent = `${vehicle} ${car.id} → (${car.destination.x}, ${car.destination.y})`;
+    label.textContent = `Carro ${car.id} → (${car.destination.x}, ${car.destination.y})`;
     item.append(swatch, label);
     return item;
   });
@@ -662,7 +620,6 @@ function showState(nextState: CityState): void {
   document.querySelector("#active-cars")!.textContent = String(state.cars.length);
   document.querySelector("#created-cars")!.textContent = String(state.carsCreated);
   document.querySelector("#arrived-cars")!.textContent = String(state.carsArrived);
-  document.querySelector("#ambulance-completed")!.textContent = String(state.ambulance?.completed ?? 0);
   document.querySelector("#traffic-wait")!.textContent = String(state.trafficWaitSteps);
   document.querySelector("#intersection-wait")!.textContent = String(state.intersectionWaitSteps);
   document.querySelector("#signal-wait")!.textContent = String(state.signalWaitSteps);
@@ -673,12 +630,12 @@ function showState(nextState: CityState): void {
     playButton.textContent = "Iniciar";
   }
   playButton.disabled = !state.running;
+  stopButton.disabled = !state.running || !state.acceptingCars;
   stepButton.disabled = busy || !state.running;
-  const finishingAmbulanceOnly = state.cars.length === 0 && state.ambulance && state.ambulance.state !== "idle";
   statusText.textContent = !state.running ? "Simulación terminada"
     : state.acceptingCars ? "Conectado a Mesa"
-    : finishingAmbulanceOnly ? "Generación terminada · ambulancia en camino"
     : state.stopReason === "spawn_blocked" ? "Sin espacio · terminando carros"
+    : state.stopReason === "stopped" ? "Detenido · carros en camino"
     : "Generación terminada · carros en camino";
   errorText.textContent = "";
 }
@@ -724,6 +681,15 @@ playButton.addEventListener("click", () => {
   playButton.textContent = playing ? "Pausar" : "Iniciar";
 });
 stepButton.addEventListener("click", () => void runRequest("/step"));
+// Concurso: detener la generación de carros (pausar y reanudar es el botón Iniciar).
+stopButton.addEventListener("click", () => void runRequest("/stop"));
+// Velocidad: menos espera entre pasos y animación más corta.
+speedSlider.addEventListener("input", () => {
+  const speed = Number(speedSlider.value);
+  tickMs = baseTickMs / speed;
+  animationDuration = Math.min(baseTickMs, tickMs);
+  speedLabel.textContent = `${speed}x`;
+});
 resetButton.addEventListener("click", () => {
   // Aplicar la duración y el intervalo al reiniciar.
   if (!durationInput.checkValidity() || !spawnIntervalInput.checkValidity()) {
@@ -809,7 +775,7 @@ canvas.addEventListener("wheel", (event) => {
 window.setInterval(() => {
   if (!playing || busy) return;
   const now = performance.now();
-  if (now - lastTick >= 450) {
+  if (now - lastTick >= tickMs) {
     lastTick = now;
     void runRequest("/step");
   }

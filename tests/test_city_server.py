@@ -34,7 +34,7 @@ class CityServerTests(unittest.TestCase):
     def test_state_exposes_remaining_route_after_a_car_moves(self):
         model = CityModel(2)
         start = model.spawn_points[0]
-        destination = (29, 33)
+        destination = model.reachable_destinations[start][-1]
         car = Car(model, model.grid[start], destination)
         with patch("city_server.city_model", model):
             client = app.test_client()
@@ -44,50 +44,13 @@ class CityServerTests(unittest.TestCase):
                             if item["id"] == str(car.unique_id))
 
             before = car_state()
-            self.assertEqual(before["destination"], {"x": 29, "y": 33})
+            self.assertEqual(before["destination"], {"x": destination[0], "y": destination[1]})
             self.assertEqual(before["route"][0], {"x": start[0], "y": start[1]})
             car.step()
             after = car_state()
             self.assertEqual(after["route"][0], {"x": after["x"], "y": after["y"]})
             self.assertEqual(after["route"][-1], after["destination"])
             self.assertEqual(len(after["route"]), len(before["route"]) - 1)
-
-    def test_taxi_picks_up_and_drops_off_at_different_destinations(self):
-        model = CityModel(10)
-        self.assertEqual(model._spawn_car(), 4)
-        with patch("city_server.city_model", model):
-            client = app.test_client()
-
-            def taxis():
-                return [car for car in client.get("/state").get_json()["cars"]
-                        if car["kind"] == "taxi"]
-
-            pickup, = taxis()
-            self.assertFalse(pickup["hasPassenger"])
-            taxi = next(car for car in model.agents if str(car.unique_id) == pickup["id"])
-            markers = model.road_graph.nodes
-            self.assertTrue(markers[taxi.destination]["destination_markers"].isdisjoint(
-                markers[taxi.dropoff]["destination_markers"]
-            ))
-
-            with patch.object(model, "signal_allows_move", return_value=True):
-                for car in list(model.agents):
-                    if isinstance(car, Car) and car is not taxi:
-                        car.remove()
-                for _ in range(len(taxi.route) - 1):
-                    taxi.step()
-                dropoff, = taxis()
-                self.assertEqual(dropoff["id"], pickup["id"])
-                self.assertTrue(dropoff["hasPassenger"])
-                self.assertEqual(dropoff["route"][0], pickup["destination"])
-                self.assertNotEqual(dropoff["destination"], pickup["destination"])
-                self.assertEqual(model.cars_arrived, 0)
-                for _ in range(len(taxi.route) - 1):
-                    taxi.step()
-
-            self.assertEqual(taxis(), [])
-            self.assertEqual(model.cars_arrived, 1)
-            self.assertEqual(model.completed_trip_steps, taxi.trip_steps)
 
     def test_heatmap_follows_map_rows_and_resets(self):
         with patch("city_server.city_model", CityModel(100)):
@@ -101,11 +64,34 @@ class CityServerTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
             state = response.get_json()
             self.assertEqual(state["carsCreated"], 4)
-            for x, y in ((0, 0), (0, 34), (35, 0), (35, 34)):
+            for x, y in ((0, 0), (0, 36), (35, 0), (35, 36)):
                 self.assertEqual(state["heatmap"][state["height"] - y - 1][x], 1)
             self.assertGreater(sum(map(sum, state["heatmap"])), 4)
             reset = client.post("/reset", json={"durationSteps": 1}).get_json()
             self.assertEqual(sum(map(sum, reset["heatmap"])), 0)
+
+    def test_metrics_and_stop_for_the_contest(self):
+        model = CityModel(100)
+        with patch("city_server.city_model", model):
+            client = app.test_client()
+            self.assertEqual(
+                client.get("/metrics").get_json(),
+                {"totalGenerated": 0, "arrived": 0, "inMap": 0},
+            )
+            for _ in range(10):
+                client.post("/step")
+            metrics = client.get("/metrics")
+            self.assertEqual(metrics.headers["Access-Control-Allow-Origin"], "*")
+            self.assertEqual(
+                metrics.get_json(), {"totalGenerated": 4, "arrived": 0, "inMap": 4}
+            )
+            stopped = client.post("/stop").get_json()
+            self.assertFalse(stopped["acceptingCars"])
+            self.assertEqual(stopped["stopReason"], "stopped")
+            self.assertTrue(stopped["running"])
+            for _ in range(20):
+                client.post("/step")
+            self.assertEqual(client.get("/metrics").get_json()["totalGenerated"], 4)
 
     def test_reset_accepts_positive_duration_and_rejects_invalid_values(self):
         client = app.test_client()

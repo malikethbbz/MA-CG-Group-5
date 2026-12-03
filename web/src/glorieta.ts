@@ -23,11 +23,11 @@ export const GLORIETA_TOWER_BASE = FLOOR_TOP + 0.07;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const colors = {
-  floor: [0.075, 0.07, 0.13, 1],
-  plaza: [0.81, 0.78, 0.93, 1],
-  curb: [1, 0.25, 0.71, 1],
-  dash: [0.91, 0.89, 0.94, 1],
-  arrow: [1, 1, 1, 1],
+  floor: [0.065, 0.079, 0.115, 1],
+  plaza: [0.18, 0.19, 0.22, 1],
+  curb: [0.12, 0.32, 0.36, 1],
+  dash: [0.35, 0.48, 0.51, 1],
+  arrow: [0.5, 0.65, 0.67, 1],
 };
 
 export function findGlorieta(map: string[]): GlorietaArea | null {
