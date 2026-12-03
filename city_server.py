@@ -1,5 +1,8 @@
+import json
+import os
 from pathlib import Path
 
+import requests
 from flask import Flask, abort, jsonify, request, send_file
 from flask_cors import CORS
 
@@ -130,6 +133,41 @@ def metrics():
         "arrived": city_model.cars_arrived,
         "inMap": active_cars(),
     })
+
+
+# Concurso: datos del equipo y URL del API; se cambian con variables de entorno.
+CONTEST_URL = os.environ.get("CONTEST_API_URL", "http://localhost:5000/api/")
+CONTEST_ENDPOINT = "validate_attempt"
+CONTEST_TEAM = {
+    "year": int(os.environ.get("CONTEST_YEAR", "2026")),
+    "classroom": int(os.environ.get("CONTEST_CLASSROOM", "5502")),
+    "name": os.environ.get("CONTEST_TEAM_NAME", "Equipo 5"),
+}
+
+
+@app.post("/contest/validate")
+def contest_validate():
+    # Concurso: enviar al API del profesor los tres contadores actuales.
+    data = {
+        **CONTEST_TEAM,
+        "current_cars": active_cars(),
+        "total_arrived": city_model.cars_arrived,
+        "total_spawned": city_model.cars_created,
+    }
+    try:
+        response = requests.post(
+            CONTEST_URL + CONTEST_ENDPOINT,
+            data=json.dumps(data),
+            headers={"Content-Type": "application/json"},
+            timeout=5,
+        )
+    except requests.RequestException as error:
+        return jsonify({"sent": data, "message": f"No se pudo contactar al API: {error}"}), 502
+    try:
+        body = response.json()
+    except ValueError:
+        body = response.text
+    return jsonify({"sent": data, "status": response.status_code, "response": body})
 
 
 @app.post("/stop")

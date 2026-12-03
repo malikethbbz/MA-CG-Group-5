@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -92,6 +93,28 @@ class CityServerTests(unittest.TestCase):
             for _ in range(20):
                 client.post("/step")
             self.assertEqual(client.get("/metrics").get_json()["totalGenerated"], 4)
+
+    def test_contest_validate_sends_the_three_counters(self):
+        model = CityModel(100)
+        for _ in range(10):
+            model.step()
+        with patch("city_server.city_model", model), \
+                patch("city_server.requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"ok": True}
+            result = app.test_client().post("/contest/validate").get_json()
+        sent = json.loads(post.call_args.kwargs["data"])
+        self.assertEqual(sent["current_cars"], 4)
+        self.assertEqual(sent["total_spawned"], 4)
+        self.assertEqual(sent["total_arrived"], 0)
+        self.assertEqual(post.call_args.args[0], "http://localhost:5000/api/validate_attempt")
+        self.assertEqual(result["status"], 200)
+
+    def test_contest_validate_reports_an_unreachable_api(self):
+        import requests
+        with patch("city_server.requests.post", side_effect=requests.ConnectionError("down")):
+            response = app.test_client().post("/contest/validate")
+        self.assertEqual(response.status_code, 502)
 
     def test_reset_accepts_positive_duration_and_rejects_invalid_values(self):
         client = app.test_client()

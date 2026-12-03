@@ -8,6 +8,8 @@ services:
     environment:
       FLASK_HOST: "0.0.0.0"
       FLASK_PORT: "8585"
+      # Dentro de Docker, localhost es el contenedor; así llega al API en tu equipo.
+      CONTEST_API_URL: "http://host.docker.internal:5000/api/"
 
   frontend:
     build:
