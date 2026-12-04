@@ -1,0 +1,172 @@
+# Blender 5.2.4 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl M_brick_grime
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd brick_grime.png
+
+newmtl M_cladding_dark
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd cladding_dark.png
+
+newmtl M_concrete_dark
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd concrete_dark.png
+
+newmtl M_concrete_stained
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd concrete_stained.png
+
+newmtl M_door_shop_glass
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd door_shop_glass.png
+
+newmtl M_paint_black
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd paint_black.png
+
+newmtl M_pane_dark
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd pane_dark.png
+
+newmtl M_pane_lit_amber
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd pane_lit_amber.png
+map_Ke pane_lit_amber.png
+
+newmtl M_pane_lit_cyan
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd pane_lit_cyan.png
+map_Ke pane_lit_cyan.png
+
+newmtl M_pane_lit_magenta
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd pane_lit_magenta.png
+map_Ke pane_lit_magenta.png
+
+newmtl M_pipe_steel
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd pipe_steel.png
+
+newmtl M_plastic_black
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd plastic_black.png
+
+newmtl M_poster_wanted
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd poster_wanted.png
+
+newmtl M_screen_code_green
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd screen_code_green.png
+map_Ke screen_code_green.png
+
+newmtl M_sign_open
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd sign_open.png
+map_Ke sign_open.png
+
+newmtl M_tube_cyan
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_cyan.png
+map_Ke tube_cyan.png
+
+newmtl M_tube_white
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_white.png
+map_Ke tube_white.png

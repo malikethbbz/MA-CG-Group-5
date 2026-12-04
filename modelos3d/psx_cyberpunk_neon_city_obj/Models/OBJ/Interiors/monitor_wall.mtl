@@ -1,0 +1,92 @@
+# Blender 5.2.4 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl M_plastic_black
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd plastic_black.png
+
+newmtl M_rust_steel
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd rust_steel.png
+
+newmtl M_screen_chart_amber
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd screen_chart_amber.png
+map_Ke screen_chart_amber.png
+
+newmtl M_screen_code_green
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd screen_code_green.png
+map_Ke screen_code_green.png
+
+newmtl M_screen_cyan_noise
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd screen_cyan_noise.png
+map_Ke screen_cyan_noise.png
+
+newmtl M_screen_eye_magenta
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd screen_eye_magenta.png
+map_Ke screen_eye_magenta.png
+
+newmtl M_screen_testbars
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd screen_testbars.png
+map_Ke screen_testbars.png
+
+newmtl M_tube_cyan
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_cyan.png
+map_Ke tube_cyan.png
+
+newmtl M_tube_magenta
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_magenta.png
+map_Ke tube_magenta.png

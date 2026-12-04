@@ -1,0 +1,82 @@
+# Blender 5.2.4 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl M_car_paint_dark
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd car_paint_dark.png
+
+newmtl M_car_paint_magenta
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd car_paint_magenta.png
+
+newmtl M_plastic_black
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd plastic_black.png
+
+newmtl M_tube_cyan
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_cyan.png
+map_Ke tube_cyan.png
+
+newmtl M_tube_magenta
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_magenta.png
+map_Ke tube_magenta.png
+
+newmtl M_tube_red
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_red.png
+map_Ke tube_red.png
+
+newmtl M_tube_white
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_white.png
+map_Ke tube_white.png
+
+newmtl M_visor_tint
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd visor_tint.png

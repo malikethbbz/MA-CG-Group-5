@@ -1,0 +1,62 @@
+# Blender 5.2.4 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl M_cladding_dark
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd cladding_dark.png
+
+newmtl M_holo_ad_cola
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd holo_ad_cola.png
+map_Ke holo_ad_cola.png
+
+newmtl M_pipe_steel
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd pipe_steel.png
+
+newmtl M_plastic_black
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd plastic_black.png
+
+newmtl M_tube_magenta
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tube_magenta.png
+map_Ke tube_magenta.png
+
+newmtl M_visor_tint
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.150000 0.150000 0.150000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd visor_tint.png

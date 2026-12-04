@@ -1,0 +1,128 @@
+name,category,triangles,x_m,y_m,z_m,mount,attach_z,textures
+road_4m,Street modules,28,4.0,4.0,0.21,module,,concrete_dark asphalt_wet visor_tint roofing_tar paint_black
+road_line_4m,Street modules,26,4.0,4.0,0.21,module,,concrete_dark asphalt_wet road_marking visor_tint paint_black
+road_crosswalk_4m,Street modules,29,4.0,4.0,0.21,module,,concrete_dark asphalt_wet road_crosswalk visor_tint
+road_manhole_4m,Street modules,126,4.0,4.0,0.24,module,,concrete_dark asphalt_wet diamond_plate paint_black visor_tint paint_yellow
+road_gutter_4m,Street modules,66,4.0,4.0,0.21,module,,concrete_dark asphalt_wet concrete_stained diamond_plate grate_steel visor_tint paint_black
+sidewalk_4m,Street modules,38,4.0,4.0,0.36,module,,concrete_dark sidewalk_tile curb_concrete visor_tint stickers_grunge diamond_plate
+sidewalk_corner_4m,Street modules,77,4.0,4.0,0.37,module,,curb_concrete sidewalk_tile concrete_dark visor_tint diamond_plate tube_amber
+sidewalk_stairs_4m,Street modules,192,4.0,4.0,2.2,module,,concrete_stained concrete_dark sidewalk_tile paint_yellow tube_cyan pipe_steel
+sidewalk_grate_4m,Street modules,115,4.0,4.0,1.68,module,,concrete_dark sidewalk_tile curb_concrete diamond_plate grate_steel tube_amber plastic_white visor_tint
+alley_floor_4m,Street modules,60,4.0,4.0,0.2,module,,concrete_dark concrete_stained grate_steel visor_tint
+plaza_tile_4m,Street modules,118,4.0,4.0,0.22,module,,concrete_dark sidewalk_tile tube_cyan cladding_dark tube_magenta tube_violet
+catwalk_4m,Street modules,272,4.0,1.57,2.26,module,,grate_steel diamond_plate warning_stripes paint_yellow tube_cyan cladding_dark
+catwalk_stairs_4m,Street modules,304,4.05,1.58,2.24,module,,grate_steel warning_stripes diamond_plate tube_cyan paint_yellow cladding_dark
+street_light,Street furniture,136,1.73,0.34,4.54,floor,,concrete_dark cladding_dark tube_cyan plastic_black tube_white
+street_light_double,Street furniture,202,3.12,0.34,4.54,floor,,concrete_dark cladding_dark tube_cyan plastic_black tube_white
+traffic_light,Street furniture,388,2.62,0.6,3.6,floor,,concrete_dark cladding_dark plastic_black tube_red paint_yellow paint_green tube_cyan
+bollard_neon,Street furniture,112,0.31,0.31,0.95,floor,,concrete_dark cladding_dark chrome_steel tube_cyan paint_yellow
+bench_metal,Street furniture,154,1.8,0.51,0.9,floor,,cladding_dark pipe_steel tube_cyan
+bus_stop_shelter,Street furniture,170,3.59,1.7,2.55,floor,,cladding_dark tube_magenta visor_tint plastic_black holo_ad_cola pipe_steel
+phone_booth,Street furniture,236,1.1,1.1,2.85,floor,,concrete_dark cladding_dark visor_tint plastic_black paint_black screen_cyan_noise tube_magenta sign_data
+vending_machine_drinks,Street furniture,158,0.94,0.83,2.03,floor,,cladding_blue rubber_black plastic_black vending_front_drinks tube_cyan paint_black
+vending_machine_noodles,Street furniture,158,0.94,0.83,2.03,floor,,paint_red rubber_black plastic_black vending_front_noodles tube_magenta paint_black
+atm_kiosk,Street furniture,78,0.9,0.73,2.22,floor,,concrete_dark cladding_dark plastic_black atm_front sign_24h tube_cyan paint_black
+trash_can,Street furniture,134,0.51,0.51,0.94,floor,,rubber_black corrugated_steel paint_black tube_green
+dumpster,Street furniture,188,1.9,1.2,1.76,floor,,paint_green paint_black plastic_black rust_steel rubber_black graffiti_tag tube_cyan warning_stripes
+fire_hydrant,Street furniture,256,0.64,0.41,0.76,floor,,paint_black paint_red chrome_steel tube_cyan
+jersey_barrier,Street furniture,50,3.0,0.6,0.85,floor,,concrete_stained warning_stripes tube_amber
+traffic_cone,Street furniture,96,0.4,0.4,0.65,floor,,rubber_black paint_red paint_white
+street_sign_post,Street furniture,255,0.8,0.8,3.2,floor,,cladding_dark plastic_black street_name paint_blue paint_white sign_parking
+shopfront_window_4m,Building modules,138,4.0,0.8,3.6,module,,concrete_dark brick_grime diamond_plate cladding_dark tube_magenta plastic_black pane_lit_amber pane_lit_cyan concrete_stained tube_cyan poster_gig stickers_grunge paint_black tube_white sign_open
+shopfront_door_4m,Building modules,176,4.0,0.9,3.6,module,,concrete_dark brick_grime cladding_dark plastic_black door_shop_glass pane_lit_magenta pane_lit_cyan tube_cyan concrete_stained paint_black tube_white screen_code_green sign_open pipe_steel poster_wanted pane_lit_amber pane_dark
+shopfront_shutter_4m,Building modules,90,4.0,0.82,3.6,module,,concrete_dark brick_dark cladding_dark shutter_roll paint_black tube_red paint_yellow graffiti_tag graffiti_eye tube_white concrete_stained
+facade_apartment_a_4m,Building modules,272,4.0,0.91,3.6,module,,concrete_dark stucco_teal cladding_dark pane_lit_amber concrete_stained pane_dark pane_lit_cyan plastic_white grate_steel paint_black rust_steel pipe_steel paint_green paint_white tube_magenta tube_amber plastic_black tube_green
+facade_apartment_b_4m,Building modules,248,4.0,0.93,3.6,module,,concrete_dark brick_dark cladding_dark door_shop_glass pane_lit_magenta concrete_stained pane_lit_amber paint_yellow paint_black tube_cyan plastic_white grate_steel plastic_black tube_red
+facade_apartment_c_4m,Building modules,242,4.0,0.6,3.6,module,,concrete_dark cladding_dark pane_lit_cyan pane_dark pane_lit_amber pane_lit_magenta pane_lit_white poster_gig poster_wanted poster_ad_clinic stickers_grunge pipe_steel tube_amber concrete_stained
+facade_blank_4m,Building modules,134,4.0,0.87,3.6,module,,concrete_dark brick_grime pipe_steel rust_steel stickers_grunge graffiti_tag poster_missing poster_gig paint_black tube_red tube_amber concrete_stained
+facade_vent_4m,Building modules,154,4.0,0.9,3.6,module,,concrete_dark corrugated_steel warning_stripes cladding_dark grate_steel plastic_black cladding_white paint_black pipe_steel paint_red sign_warning
+facade_corner_4m,Building modules,28,0.8,0.8,3.6,module,,concrete_dark brick_dark cladding_dark tube_magenta tube_cyan
+facade_tower_glass_4m,Building modules,72,4.0,0.63,3.6,module,,concrete_dark tower_curtain cladding_dark paint_black tube_cyan tube_violet
+facade_tower_dark_4m,Building modules,72,4.0,0.63,3.6,module,,concrete_dark cladding_dark cladding_blue tube_cyan tube_magenta led_panel
+facade_entrance_4m,Building modules,202,4.0,1.41,3.6,module,,concrete_dark cladding_blue cladding_dark door_metal_red tube_magenta paint_black concrete_stained tube_white pane_lit_amber pane_lit_cyan pane_lit_magenta pane_dark
+cornice_4m,Building modules,164,4.0,0.5,0.6,module,,concrete_stained concrete_dark cladding_dark tube_cyan
+storey_slab_4m,Building modules,56,4.0,4.0,0.4,module,,concrete_dark concrete_stained tube_white tube_cyan
+roof_flat_4m,Building modules,106,4.0,4.0,0.96,module,,concrete_dark roofing_tar concrete_stained grate_steel diamond_plate paint_black tube_green
+roof_edge_4m,Building modules,56,4.0,0.62,1.0,module,,concrete_dark concrete_stained warning_stripes rust_steel tube_violet
+stairs_4m,Building modules,306,1.81,4.0,4.55,module,,concrete_dark diamond_plate concrete_stained warning_stripes paint_black paint_yellow
+balcony_4m,Building modules,212,4.0,1.21,1.2,wall,,concrete_dark grate_steel tube_cyan paint_yellow paint_black cardboard plastic_black rust_steel paint_green tube_amber
+fire_escape_4m,Building modules,212,4.0,0.9,3.32,wall,,rust_steel grate_steel paint_yellow paint_black sign_exit
+fire_escape_stairs_4m,Building modules,258,3.99,0.91,4.56,wall,,grate_steel rust_steel paint_black paint_yellow
+awning_4m,Building modules,92,4.0,1.21,0.85,wall,,car_paint_magenta paint_white plastic_black tube_magenta paint_black
+skybridge_4m,Building modules,206,4.0,3.0,3.35,module,,cladding_dark grate_steel cladding_blue visor_tint paint_black tube_cyan tube_magenta tube_white plastic_white cladding_white pipe_steel tube_red
+interior_wall_4m,Building modules,118,4.0,0.44,3.2,module,,concrete_dark stucco_grey stucco_teal cladding_dark pipe_steel plastic_white paint_black tube_amber poster_missing tube_cyan
+interior_door_wall_4m,Building modules,88,4.0,1.09,3.2,module,,concrete_dark stucco_grey stucco_teal cladding_dark door_steel sign_exit screen_code_green plastic_white
+ac_unit_roof,Rooftop and tech,164,2.11,0.91,1.12,floor,,paint_black plastic_white grate_steel tube_red paint_yellow pipe_steel sign_warning
+water_tank_roof,Rooftop and tech,362,1.94,2.05,3.65,floor,,rust_steel paint_black corrugated_steel pipe_steel
+antenna_mast,Rooftop and tech,224,2.43,2.43,7.29,floor,,concrete_dark pipe_steel paint_black plastic_white tube_red plastic_black tube_green
+satellite_dish,Rooftop and tech,208,1.7,1.03,2.02,floor,,concrete_dark pipe_steel plastic_white paint_white paint_black plastic_black tube_green
+vent_stack,Rooftop and tech,174,0.84,0.84,2.73,floor,,concrete_stained pipe_steel rust_steel paint_yellow
+roof_hut,Rooftop and tech,116,2.9,3.25,3.46,floor,,concrete_dark concrete_stained cladding_dark door_steel sign_exit paint_black tube_white pipe_steel rust_steel
+pipe_run_4m,Rooftop and tech,202,4.0,0.36,0.84,wall,,paint_black pipe_steel rust_steel paint_red paint_yellow
+cable_bundle_4m,Rooftop and tech,268,3.9,0.17,1.21,wall,,paint_black rubber_black paint_yellow paint_blue plastic_black tube_red pipe_steel
+power_pole,Rooftop and tech,348,6.3,0.91,7.6,floor,,floor_wood_dark visor_tint rubber_black paint_green paint_black paint_yellow sign_warning plastic_black tube_green
+neon_sign_noodles,Neon signs,162,2.63,0.35,1.65,wall,,plastic_black sign_noodles tube_magenta corrugated_steel cladding_dark tube_red rust_steel rubber_black
+neon_sign_ramen_v,Neon signs,156,0.86,0.48,1.73,wall,,plastic_black sign_ramen_v tube_magenta rust_steel cladding_dark corrugated_steel tube_amber
+neon_sign_hotel_v,Neon signs,170,0.93,0.48,1.76,wall,,plastic_black sign_hotel tube_red rust_steel cladding_dark tube_amber
+neon_sign_clinic,Neon signs,122,1.75,0.17,1.81,wall,,plastic_black sign_clinic tube_green cladding_dark rubber_black
+neon_sign_arcade,Neon signs,122,1.95,0.17,1.81,wall,,plastic_black sign_arcade tube_amber tube_violet rubber_black cladding_dark
+neon_sign_pawn,Neon signs,254,1.55,0.68,1.87,wall,,plastic_black sign_pawn tube_red rust_steel cladding_dark chrome_steel tube_amber
+neon_sign_24h,Neon signs,134,1.64,0.3,1.34,wall,,plastic_black sign_24h tube_cyan chrome_steel rubber_black cladding_dark
+neon_sign_open,Neon signs,98,1.15,0.43,0.96,wall,,plastic_black sign_open tube_red cladding_dark chrome_steel
+neon_sign_vr_lounge,Neon signs,146,1.9,0.35,1.58,wall,,plastic_black sign_vr tube_violet visor_tint cladding_dark rubber_black
+neon_sign_cyber_mods,Neon signs,218,1.94,0.19,1.4,wall,,plastic_black sign_mods tube_white chrome_steel tube_red cladding_dark rubber_black
+neon_sign_tech,Neon signs,144,1.55,0.17,1.67,wall,,plastic_black sign_tech tube_cyan grate_steel cladding_dark chrome_steel rubber_black
+neon_sign_capsule_inn,Neon signs,178,1.75,0.22,1.73,wall,,plastic_black sign_capsule tube_cyan cladding_dark tube_white rubber_black
+neon_sign_data_haven,Neon signs,158,2.02,0.17,1.86,wall,,plastic_black sign_data tube_cyan led_panel cladding_dark tube_red rubber_black
+neon_sign_parking,Neon signs,134,0.85,0.48,1.95,wall,,plastic_black sign_parking tube_cyan rust_steel cladding_dark
+neon_sign_exit,Neon signs,154,1.15,0.16,1.44,wall,,plastic_black sign_exit tube_green pipe_steel chrome_steel rubber_black cladding_dark
+neon_sign_warning,Neon signs,190,1.2,0.2,1.74,wall,,plastic_black sign_warning warning_stripes tube_amber cladding_dark rubber_black
+holo_billboard_sunset,Lights and holo,388,3.43,0.97,6.01,floor,,cladding_dark plastic_black holo_ad_sunset tube_magenta tube_cyan concrete_dark rust_steel diamond_plate tube_white
+holo_billboard_cola,Lights and holo,392,3.43,1.17,6.01,floor,,cladding_dark plastic_black holo_ad_cola tube_cyan tube_magenta concrete_dark rust_steel diamond_plate tube_white
+holo_billboard_corp,Lights and holo,436,3.43,2.52,6.01,floor,,cladding_dark plastic_black holo_ad_corp tube_cyan tube_white concrete_dark rust_steel diamond_plate
+holo_billboard_chip,Lights and holo,388,3.43,0.97,6.01,floor,,cladding_dark plastic_black holo_ad_chip tube_violet tube_amber concrete_dark warning_stripes rust_steel diamond_plate tube_white
+giant_screen_4m,Lights and holo,166,4.42,0.45,3.1,wall,,plastic_black screen_eye_magenta cladding_dark grate_steel tube_magenta tube_cyan
+neon_tube_4m,Lights and holo,220,4.0,0.17,0.76,wall,,tube_magenta cladding_dark tube_cyan rubber_black
+light_strip_4m,Lights and holo,108,4.0,0.07,0.35,wall,,plastic_black tube_white cladding_dark rubber_black
+floodlight_post,Lights and holo,152,2.0,0.88,5.8,floor,,concrete_dark cladding_dark warning_stripes tube_white tube_red
+noodle_counter_4m,Interiors,362,4.0,0.83,2.48,floor,,cladding_blue pipe_steel cladding_dark tube_magenta tube_cyan rust_steel plastic_white paint_white paint_red plastic_black sign_noodles vending_front_noodles tube_amber
+stool_noodle,Interiors,132,0.44,0.44,0.65,floor,,paint_black chrome_steel pipe_steel leather_red tube_amber
+bar_stool_neon,Interiors,168,0.5,0.5,1.04,floor,,paint_black chrome_steel tube_cyan tube_magenta leather_red
+table_small_metal,Interiors,118,0.7,0.71,0.85,floor,,paint_black chrome_steel diamond_plate tube_cyan paint_white paint_yellow tube_amber
+booth_seat,Interiors,122,2.02,0.6,0.98,floor,,plastic_black leather_red tube_violet
+kitchen_range_hood,Interiors,218,1.4,0.93,2.95,floor,,paint_white plastic_black paint_red tube_red pipe_steel rust_steel tile_white cladding_dark tube_amber grate_steel
+fridge_drinks,Interiors,92,0.81,0.78,1.95,floor,,plastic_black pipe_steel vending_front_drinks paint_white sign_drinks tube_cyan
+bar_counter_4m,Interiors,240,4.0,0.82,1.36,floor,,cladding_dark floor_wood_dark tube_magenta rubber_black tube_cyan sign_bar tube_violet chrome_steel paint_green paint_blue paint_red visor_tint
+clinic_chair_surgical,Interiors,182,0.92,2.04,1.23,floor,,plastic_white chrome_steel leather_red plastic_black tube_cyan
+surgical_light,Interiors,224,0.76,1.5,2.09,floor,,plastic_white plastic_black chrome_steel tube_white
+server_rack,Interiors,82,0.7,0.97,2.12,floor,,plastic_black rack_front grate_steel paint_yellow tube_cyan tube_green
+terminal_desk,Interiors,234,1.6,0.75,1.17,floor,,pipe_steel cladding_blue plastic_black tube_violet chrome_steel screen_code_green screen_chart_amber screen_eye_magenta led_panel paint_white cardboard
+monitor_wall,Interiors,122,2.9,0.1,2.25,wall,,plastic_black screen_cyan_noise screen_code_green screen_chart_amber screen_eye_magenta screen_testbars rust_steel tube_cyan tube_magenta
+desk_chair,Interiors,176,0.65,0.65,1.05,floor,,plastic_black rubber_black chrome_steel fabric_grey tube_cyan
+capsule_bed_pod,Interiors,176,1.02,2.27,1.1,floor,,cladding_dark paint_white tube_magenta tube_cyan cladding_blue sign_capsule carpet_purple fabric_grey screen_cyan_noise tube_white
+bunk_bed,Interiors,228,2.1,1.01,1.7,floor,,rust_steel fabric_grey tarp_blue plastic_white carpet_purple tube_amber
+sofa_worn,Interiors,134,2.01,0.92,0.9,floor,,plastic_black leather_red warning_stripes carpet_purple
+arcade_cabinet_a,Interiors,142,0.7,0.97,1.8,floor,,paint_black arcade_side screen_eye_magenta arcade_marquee diamond_plate tube_amber tube_magenta chrome_steel paint_red tube_cyan tube_green
+arcade_cabinet_b,Interiors,244,0.85,1.04,1.8,floor,,paint_blue arcade_side screen_cyan_noise sign_arcade tube_magenta tube_cyan diamond_plate tube_amber chrome_steel paint_red tube_red tube_green
+hover_car_sedan,Vehicles,352,1.93,4.44,1.42,floor,,car_paint_dark visor_tint tube_cyan plastic_black tube_magenta tube_red tube_white chrome_steel
+hover_car_coupe,Vehicles,316,1.93,4.3,1.36,floor,,car_paint_magenta visor_tint car_paint_dark tube_magenta plastic_black tube_cyan tube_red tube_white
+hover_taxi,Vehicles,344,1.93,4.44,1.62,floor,,paint_yellow visor_tint tube_cyan plastic_black tube_magenta tube_red tube_white paint_black sign_taxi
+police_cruiser,Vehicles,376,1.93,4.44,1.61,floor,,car_paint_dark visor_tint paint_black tube_cyan plastic_black tube_magenta tube_red tube_white paint_blue chrome_steel
+hover_van,Vehicles,364,2.0,4.95,2.5,floor,,car_paint_white visor_tint tube_cyan plastic_black chrome_steel stickers_grunge tube_magenta tube_white tube_red
+cargo_hauler,Vehicles,452,2.46,8.16,3.0,floor,,car_paint_dark visor_tint corrugated_steel tube_cyan stickers_grunge tube_magenta warning_stripes tube_red plastic_black tube_white chrome_steel
+motorbike_neon,Vehicles,340,0.81,2.32,1.14,floor,,rubber_black tube_magenta car_paint_dark leather_red chrome_steel plastic_black tube_white tube_red
+scooter,Vehicles,244,0.5,1.55,1.03,floor,,rubber_black tube_cyan car_paint_magenta leather_red chrome_steel plastic_black tube_white tube_red
+delivery_drone,Vehicles,354,1.47,1.54,0.82,floor,,chrome_steel car_paint_white plastic_black cardboard stickers_grunge tube_green tube_red
+security_drone,Vehicles,324,1.0,0.91,1.5,floor,,tube_cyan plastic_black car_paint_dark chrome_steel tube_red tube_white
+noodle_cart,Vehicles,386,1.9,2.29,2.41,floor,,rubber_black tube_amber cladding_dark chrome_steel stickers_grunge plastic_white tube_red paint_black tarp_blue tube_magenta sign_noodles
+barrel_blue,Props and junk,164,0.57,0.57,1.0,floor,,paint_blue chrome_steel paint_black stickers_grunge tube_cyan
+barrel_hazard,Props and junk,136,0.57,0.57,1.0,floor,,paint_yellow warning_stripes paint_black chrome_steel sign_warning stickers_grunge
+crate_plastic,Props and junk,270,0.7,0.56,0.67,floor,,plastic_black paint_red paint_black tube_cyan tube_magenta stickers_grunge
+cardboard_boxes,Props and junk,98,2.01,1.41,1.05,floor,,cardboard paint_yellow stickers_grunge tube_magenta
+trash_bags,Props and junk,274,1.35,1.1,0.55,floor,,plastic_black paint_green plastic_white tube_magenta
+trash_heap,Props and junk,314,2.07,1.73,1.16,floor,,concrete_stained plastic_black paint_green screen_cyan_noise cardboard pipe_steel tube_magenta rust_steel paint_red
+cable_reel,Props and junk,208,0.75,1.42,0.98,floor,,floor_wood_dark plastic_black paint_yellow rubber_black tube_green
+generator_small,Props and junk,234,1.05,0.62,1.14,floor,,paint_black paint_yellow paint_red chrome_steel grate_steel tube_green tube_red rubber_black stickers_grunge
+shipping_container_4m,Props and junk,224,2.4,4.11,2.6,module,,paint_blue paint_black corrugated_steel chrome_steel sign_warning stickers_grunge
+market_stall,Props and junk,264,3.0,2.04,2.41,floor,,cladding_dark floor_wood_dark paint_black tarp_blue tube_magenta sign_open cardboard plastic_black paint_blue plastic_white tube_amber stickers_grunge
+tent_shack,Props and junk,224,2.8,2.22,1.9,floor,,corrugated_steel rust_steel tarp_blue paint_black tube_cyan fabric_grey carpet_purple plastic_black cardboard tube_amber
